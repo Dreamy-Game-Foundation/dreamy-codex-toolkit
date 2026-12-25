@@ -1,0 +1,10 @@
+{
+  "$schema": "../schemas/preset.schema.json",
+  "id": "dreamy-lean",
+  "description": "Low-quota Dreamy Unity preset: core Unity foundations + auto-filtered com.dreamy.* package skills only (cuts Tier-1 discovery tokens ~60-75%).",
+  "modules": [
+    "foundation",
+    "dreamy-foundation",
+    "dreamy-packages"
+  ]
+}

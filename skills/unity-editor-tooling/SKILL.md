@@ -1,89 +1,41 @@
 ---
 name: unity-editor-tooling
-description: Use Unity editor tooling, menu items, importers, batchmode, dry-run, asset mutation, undo, dirty/save, and runtime/editor separation with Unity-safe ownership, serialized asset safety, and verification evidence.
+description: Author Unity EditorWindow, custom inspectors, MenuItems, AssetPostprocessors and batchmode tools with Undo, dirty/save safety and strict Editor asmdef isolation.
 ---
 
 # Unity Editor Tooling
 
-## Purpose
+## Scope
 
-Guide Unity editor tooling, menu items, importers, batchmode, dry-run, asset mutation, undo, dirty/save, and runtime/editor separation for Unity projects.
+Use for Unity Editor scripts (`MenuItem`, `EditorWindow`, custom `Editor` inspectors, `AssetPostprocessor`, validators, batchmode build/export scripts).
+**Hard gate:** Editor code MUST live in an Editor-only assembly (`includePlatforms: ["Editor"]`) or `Editor/` folder. Never reference `UnityEditor` from runtime code without `#if UNITY_EDITOR`. Every asset mutation must support `Undo` / `SetDirty` and offer a dry-run preview before destructive batch changes.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Explicit Dirty, Undo & Save:** Wrap interactive mutations in `Undo.RecordObject` + `EditorUtility.SetDirty`, and call `AssetDatabase.SaveAssets()` once at the end of a batch (wrap bulk edits in `AssetDatabase.StartAssetEditing()` / `StopAssetEditing()`).
+- **Safe `AssetPostprocessor` Rules:** Guard importers tightly by path/folder so an importer does not silently reimport the entire project or overwrite artist-tuned overrides on every refresh.
+- **Deterministic Batchmode Contracts:** Batchmode `-executeMethod` entrypoints must never pop modal `EditorUtility.DisplayDialog` dialogs; return explicit non-zero exit codes (`EditorApplication.Exit(1)`) on validation/build failure.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Silent bulk asset edit with no Undo, no SetDirty, and modal popup that hangs CI batchmode
+so.value = 10;
+EditorUtility.DisplayDialog("Done", "Updated!", "OK");
 
-## Domain Model
-
-EditorCommand -> DryRun -> Asset/SceneOwner -> Undo/Dirty -> Save/Refresh -> Console.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Editor code in Editor assemblies.
-- Dry-run for broad mutations.
-- Narrow save target.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Inspect project settings/assets before mutation.
-- Keep authoring asset, runtime owner, and platform budget separate.
-
-## Anti-patterns
-
-- Private GUI automation.
-- Runtime references UnityEditor.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Undo/Dirty safe + batchmode-safe logging
+Undo.RecordObject(so, "Update config value");
+so.value = 10;
+EditorUtility.SetDirty(so);
+if (!Application.isBatchMode) Debug.Log("Updated config value", so);
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Allowed Claims
-
-Only claim installed package, Unity, platform, or Dreamy behavior after inspecting manifests, project files, compatibility data, or harness evidence.
+- Run `dreamy-kit harness asmdef` and `dreamy-kit harness csharp-editor-leak` to guarantee zero Runtime→Editor leakage.
+- Verify dry-run preview and clean `git diff` before running batch mutations on real project assets.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- Use `unity-editor-ui` when designing polished `EditorWindow` / Inspector UI Toolkit or IMGUI layouts.
+- Pair with `dreamy-editor-tools` when extending `com.dreamy.editor-tools`.

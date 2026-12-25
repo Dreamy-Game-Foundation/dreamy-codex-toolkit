@@ -101,7 +101,7 @@ function command(root, id) {
     unit: ["scripts/test-unit.mjs"],
     pack: ["scripts/pack-smoke.mjs"],
   };
-  if (id === "unity") return null;
+  if (id === "unity" || id === "static-unity") return null;
   if (id === "pack" && !npmCli) return null;
   if (!scripts[id]) throw Error("Unknown verification command ID");
   return {
@@ -134,6 +134,7 @@ export function runVerification(
     validate: "project-inspect",
     unit: "test-editmode",
     unity: "compile",
+    "static-unity": "static-unity",
   }[id];
   const actual = local
     ? spec
@@ -212,7 +213,7 @@ function receiptEntries(root) {
 function receiptReasons(root, { r, log }, taskId, files, current, checks) {
   if (!r || r.schemaVersion !== 1) return ["invalid-receipt"];
   const reasons = [];
-  if (!["validate", "unit", "pack", "unity"].includes(r.commandId)) return ["invalid-command"];
+  if (!["validate", "unit", "pack", "unity", "static-unity"].includes(r.commandId)) return ["invalid-command"];
   if (r.platform !== process.platform) reasons.push("receipt-platform-mismatch");
   if (r.nodeVersion !== process.version) reasons.push("node-version-changed");
   if (r.taskId !== taskId) reasons.push("receipt-task-mismatch");

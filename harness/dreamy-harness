@@ -9,6 +9,7 @@ import { inspectProject } from "../src/project-profile.js";
 import { createSchemaValidator, validateWithSchema } from "../src/schema-validation.js";
 import { readUnityTestResults } from "../src/lib/unity-test-results.mjs";
 import {
+  checkArchitectureLint,
   checkCsharpEditorLeak,
   checkMetaIntegrity,
   checkSerializedDiff,
@@ -345,6 +346,64 @@ if (op === "git-status") {
     diagnostics: res.diagnostics,
     staticCheck: { kind: "csharp-editor-leak", scannedFiles: res.scannedFiles, violationCount: res.violations.length },
   }, code);
+} else if (op === "static-unity") {
+  const profile = projectProfile();
+  const asmdefUnsafe = profile.asmdefs.runtimeEditorViolations.length > 0;
+  const asmdefErrors = profile.asmdefs.runtimeEditorViolations.map(
+    (v) => `Runtime assembly ${v.assembly} references Editor assembly ${v.reference}`,
+  );
+  const meta = checkMetaIntegrity(target);
+  const leak = checkCsharpEditorLeak(target, profile.asmdefs?.assemblies ?? []);
+  const lint = checkArchitectureLint(target, profile.asmdefs?.assemblies ?? []);
+  const anyDegraded = [meta, leak, lint].some((r) => r.status === "degraded");
+  const allErrors = [...asmdefErrors, ...meta.errors, ...leak.errors, ...lint.errors].slice(0, 30);
+  const allWarnings = [...(lint.warnings || [])].slice(0, 30);
+  const status = allErrors.length || asmdefUnsafe ? "fail" : anyDegraded ? "degraded" : "pass";
+  const code = status === "pass" ? 0 : status === "degraded" ? 2 : 1;
+  json({
+    operation: op,
+    target,
+    status,
+    summary:
+      status === "pass"
+        ? `static-unity passed (${profile.asmdefs.count} asmdefs, ${meta.scannedAssets} assets, ${lint.scannedFiles} runtime .cs, ${allWarnings.length} warnings)`
+        : status === "degraded"
+          ? meta.degradedReason || leak.degradedReason || lint.degradedReason || "Unity Assets/ missing"
+          : `static-unity found ${allErrors.length} architecture/meta/asmdef error(s)`,
+    unityVersion: profile.engine?.version ?? null,
+    manifestHash: manifestHash(profile),
+    packagesLockHash: packagesLockHash(profile),
+    ...(status === "degraded" ? { degradedReason: meta.degradedReason || leak.degradedReason || "Unity Assets/ missing" } : {}),
+    errors: allErrors,
+    warnings: allWarnings,
+    diagnostics: allErrors.length ? allErrors : [`static-unity checks passed (asmdef, meta-integrity, csharp-editor-leak, architecture-lint)`],
+    staticCheck: {
+      kind: "static-unity",
+      asmdefs: profile.asmdefs.count,
+      assets: meta.scannedAssets,
+      runtimeCs: lint.scannedFiles,
+      errorCount: allErrors.length,
+      warningCount: allWarnings.length,
+    },
+  }, code);
+} else if (op === "architecture-lint") {
+  const profile = projectProfile();
+  const res = checkArchitectureLint(target, profile.asmdefs?.assemblies ?? []);
+  const code = res.status === "pass" ? 0 : res.status === "degraded" ? 2 : 1;
+  json({
+    operation: op,
+    target,
+    status: res.status,
+    summary: res.diagnostics[0] || `architecture-lint ${res.status}`,
+    unityVersion: profile.engine?.version ?? null,
+    manifestHash: manifestHash(profile),
+    packagesLockHash: packagesLockHash(profile),
+    ...(res.degradedReason ? { degradedReason: res.degradedReason } : {}),
+    errors: res.errors,
+    warnings: res.warnings,
+    diagnostics: res.diagnostics,
+    staticCheck: { kind: "architecture-lint", scannedFiles: res.scannedFiles, errorCount: res.errors.length, warningCount: res.warnings.length },
+  }, code);
 } else if (op === "console-tail") {
   const res = inspectLiveEditorLog(target);
   const code = res.status === "pass" ? 0 : res.status === "degraded" ? 2 : 1;
@@ -450,6 +509,8 @@ if (op === "git-status") {
       "meta-integrity",
       "serialized-diff",
       "csharp-editor-leak",
+      "architecture-lint",
+      "static-unity",
       "console-tail",
       "compile",
       "console",

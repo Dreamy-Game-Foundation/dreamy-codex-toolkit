@@ -33,7 +33,8 @@
         "validate",
         "unit",
         "pack",
-        "unity"
+        "unity",
+        "static-unity"
       ]
     },
     "sourceFingerprint": {

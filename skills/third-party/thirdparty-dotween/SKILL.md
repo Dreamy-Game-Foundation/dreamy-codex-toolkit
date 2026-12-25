@@ -1,94 +1,41 @@
 ---
 name: thirdparty-dotween
-description: Use DOTween tween ownership, sequences, Kill, SetLink, callbacks, pooled object lifecycle, panel transitions, and reuse with explicit Unity lifecycle, version detection, ownership, and verification.
+description: Manage DOTween animations, sequences and UI transitions safely with explicit Kill cleanup, SetLink(gameObject) and zero tween stacking on reopen.
+requires.packages: ["com.demigiant.dotween"]
 ---
 
-# Thirdparty Dotween
+# Third-Party: DOTween
 
-## Purpose
+## Scope
 
-Guide DOTween tween ownership, sequences, Kill, SetLink, callbacks, pooled object lifecycle, panel transitions, and reuse without assuming absent packages or hiding lifecycle/handle ownership.
+Use for `DG.Tweening` UI transitions, scale/fade/move tweens, and `Sequence` lifecycles in Unity projects with `com.demigiant.dotween` (including `com.dreamy.ui`).
+**Hard gate:** Always kill prior tweens before starting a replacement tween on the same target, bind every tween with `.SetLink(gameObject)`, and kill active tweens in `OnDisable`/`OnDestroy` (or pool reset) so callbacks never fire on destroyed or pooled objects!
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **No Stacked Tweens:** Store the active `Tween`/`Sequence` reference (or call `_tween?.Kill()`) before recreating it on rapid button clicks or panel open/close cycles.
+- **Destroy & Pool Safety:** Chain `.SetLink(gameObject)` on GameObject tweens AND explicitly `_tween?.Kill(); _tween = null;` in `OnDisable` / `ResetForPool()` (remember `SetLink` alone does not auto-kill when returning an object to a pool unless `LinkBehaviour.KillOnDisable` is used!).
+- **Do Not Couple Authority to `OnComplete`:** Never gate save commits, currency grants, or combat damage exclusively inside a tween's `OnComplete` callback (if killed early, state would be lost).
+- **Avoid Tween vs LayoutGroup Fight:** Animate a child visual container rather than a `RectTransform` actively controlled by a `HorizontalLayoutGroup`/`VerticalLayoutGroup`.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Stacks tweens on repeated Show + leaks OnComplete callback after destroy/pool
+transform.DOScale(1f, 0.25f).OnComplete(() => GrantReward());
 
-## Domain Model
-
-TweenRequest -> Owner -> Tween/Sequence -> Link/KillPolicy -> CallbackGuard -> Complete/Cancel -> Cleanup.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Kill/reuse previous tween before starting another.
-- Pooled object kills tweens on despawn.
-- Callbacks guard owner validity.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Check manifest/lock before using package APIs.
-- Wrap vendor behavior at service/owner boundaries rather than scattering calls through leaves.
-
-## Anti-patterns
-
-- OnComplete grants rewards.
-- Stacked Show tweens.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Kill previous, LinkBehaviour.KillOnDisable, domain state already committed
+_scaleTween?.Kill();
+_scaleTween = visualRoot.DOScale(1f, 0.25f)
+    .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+    .SetUpdate(true);
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Prefer Dreamy wrappers when verified and already used by the project.
-- If Dreamy compatibility records mark drift, treat integration as a blocker or explicit assumption.
-
-## Allowed Claims
-
-Only claim third-party APIs or version behavior when the package is present in `Packages/manifest.json`, lock data, or `compatibility/third-party.json`.
+- Test rapid open→close→reopen and object destruction/pooling mid-tween for zero `MissingReferenceException` or stuck scale/alpha.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Read `references/tween-lifecycle.md` when the task touches this skill's deeper tween lifecycle behavior.
+- `references/tween-lifecycle.md` — sequence pooling and `LinkBehaviour` rules.
+- `dreamy-ui/references/panel-lifecycle.md` — panel transition cleanup checklist.

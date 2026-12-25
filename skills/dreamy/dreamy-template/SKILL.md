@@ -1,95 +1,42 @@
 ---
 name: dreamy-template
-description: Use Dreamy template project knowledge for bootstrap, GameInstaller, scene loading, package wiring, Addressables, and project-specific glue after version inspection.
+description: Wire Dreamy template bootstrap, GameInstaller composition root, scene loading, package glue and Addressables setup after version inspection.
 ---
 
 # Dreamy Template
 
-## Purpose
+## Scope
 
-Adapt template patterns without treating a snapshot as universal law.
+Use when working on project bootstrap, `GameInstaller`, startup scene transitions, Addressables initialization, or project-specific glue in a Dreamy Unity template project.
+**Hard gate:** Inspect `Packages/manifest.json` and `Packages/packages-lock.json` first — template versions may pin older `com.dreamy.core` (`1.1.1`) while other packages require `1.1.2`. Resolve or record skew before adding features.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Single Composition Root (`GameInstaller`):** Register core services (`DataConfig`, `Datasave`, `AssetLoader`, `PanelManager`, `Audio`, feature services) in explicit dependency order in one deterministic async bootstrap flow (`UniTask`) — never rely on implicit `Awake()` script execution order across multiple scenes.
+- **Deterministic Boot Sequence:** `1. Core/Logging → 2. Load DataConfig → 3. Load/Migrate Datasave → 4. Construct Pure C# Domain Services → 5. Bind UI/Audio/Feedback → 6. Enter First Scene/State`.
+- **Keep Template Minimal:** Put reusable patterns in packages and keep template glue thin, easy to trace, and free of sample-specific dead code.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Multiple MonoBehaviours registering services in Awake() with race conditions
+void Awake() { ServiceLocator.Register(this); var cfg = ServiceLocator.Get<ConfigService>(); } // execution order bug!
 
-## Domain Model
-
-Template commit/version -> manifest/package graph -> bootstrap scene -> GameInstaller -> feature/project glue -> verification.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- If consumer version differs, inspect current project before using signatures.
-- Template glue belongs in project, not reusable package by default.
-- Package capability still comes from compatibility registry.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Use template to locate composition root and startup order.
-- Keep `_Project` ownership distinct from package code.
-
-## Anti-patterns
-
-- Copy demo code blindly.
-- Assume template quirks are supported APIs.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Deterministic async bootstrap order in GameInstaller
+public async UniTask BootAsync(CancellationToken ct) {
+    await _configService.LoadAsync(ct);
+    await _saveService.LoadAndMigrateAsync(ct);
+    RegisterDomainServices();
+    await _sceneFlow.EnterMainMenuAsync(ct);
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Inspect Dreamy package compatibility before using package APIs.
-- Keep observed facts, intended contracts, and unresolved hypotheses separate.
-- Route project-specific glue to project code and reusable capability to package/shared ownership only when dependency direction is clean.
-
-## Allowed Claims
-
-Dreamy package APIs are allowed only when backed by `compatibility/dreamy-packages.json` and not listed as drift or unsupported.
+- Verify startup order has zero `Awake()`/`Start()` race conditions and survives Domain Reload disabled.
+- Run `dreamy-kit index` + `dreamy-kit harness project-inspect` + `asmdef`.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- `dreamy-feature/references/vertical-slice-blueprint.md` — full Dreamy Stack wiring order.
+- `compatibility/dreamy-packages.json` — check `globalDrift` notes on template version skew.

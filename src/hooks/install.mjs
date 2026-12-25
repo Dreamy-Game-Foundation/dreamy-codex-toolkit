@@ -151,6 +151,17 @@ function subtractOwned(config, state, runtime = "codex") {
   return result;
 }
 
+function isEmptyHooksConfig(next, runtime) {
+  if (!next || typeof next !== "object") return true;
+  if (runtime === "antigravity") return Object.keys(next).length === 0;
+  const keys = Object.keys(next);
+  if (keys.length === 0) return true;
+  if (keys.length === 1 && keys[0] === "hooks") {
+    return Object.keys(next.hooks || {}).length === 0;
+  }
+  return false;
+}
+
 function defaultConfigFor(runtime) {
   if (runtime === "antigravity") return {};
   if (runtime === "claude") return {};
@@ -278,15 +289,18 @@ export function configureHooks(
     if (fs.existsSync(p.config) && !fs.existsSync(`${p.config}.dreamy-backup`))
       fs.copyFileSync(p.config, `${p.config}.dreamy-backup`);
     const originalText =
-      old?.originalText ??
-      (fs.existsSync(p.config) ? fs.readFileSync(p.config, "utf8") : null);
+      old && Object.hasOwn(old, "originalText")
+        ? old.originalText
+        : fs.existsSync(p.config)
+          ? fs.readFileSync(p.config, "utf8")
+          : null;
     if (profile === "off") {
       if (
         originalText &&
         JSON.stringify(JSON.parse(originalText)) === JSON.stringify(next)
       ) {
         atomicText(p.config, originalText);
-      } else if (originalText === null && Object.keys(next).length === 0) {
+      } else if (originalText === null && isEmptyHooksConfig(next, runtime)) {
         fs.rmSync(p.config, { force: true });
       } else {
         atomicJson(p.config, next);

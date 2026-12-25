@@ -112,7 +112,8 @@
       "references": 2,
       "evalCases": [
         "depth-ownership-adr-required"
-      ]
+      ],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-assets",
@@ -131,8 +132,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 3,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-audio",
@@ -151,8 +153,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 1,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-base",
@@ -172,7 +175,8 @@
         "compatibility-record"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-core",
@@ -191,8 +195,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 6,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-dataconfig",
@@ -211,8 +216,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 3,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-datasave",
@@ -231,8 +237,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 4,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-editor-tools",
@@ -251,8 +258,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 1,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-feature",
@@ -271,8 +279,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 1,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-feedback",
@@ -291,8 +300,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 1,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-localization",
@@ -311,8 +321,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 1,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-mobile",
@@ -332,7 +343,8 @@
         "compatibility-record"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-package-maintainer",
@@ -352,7 +364,8 @@
         "compatibility-record"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-template",
@@ -372,7 +385,8 @@
         "compatibility-record"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-testing",
@@ -394,7 +408,8 @@
       "references": 1,
       "evalCases": [
         "depth-pooled-event-duplicate"
-      ]
+      ],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "dreamy-ui",
@@ -413,8 +428,9 @@
         "manifest",
         "compatibility-record"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 3,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "enemy-ai",
@@ -1177,8 +1193,9 @@
         "project-code",
         "manifest"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 1,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "thirdparty-dotween",
@@ -1194,8 +1211,9 @@
         "project-code",
         "manifest"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 1,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "thirdparty-newtonsoft",
@@ -1212,7 +1230,8 @@
         "manifest"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "thirdparty-unitask",
@@ -1228,8 +1247,9 @@
         "project-code",
         "manifest"
       ],
-      "references": 0,
-      "evalCases": []
+      "references": 4,
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "tool-ui-design",
@@ -1291,7 +1311,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-animation",
@@ -1331,7 +1352,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-camera",
@@ -1391,7 +1413,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-editor-ui",
@@ -1495,7 +1518,8 @@
         "editor-state-snapshot"
       ],
       "references": 1,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-memory",
@@ -1515,7 +1539,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-mobile-first-build",
@@ -1643,7 +1668,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-project-analysis",
@@ -1662,11 +1688,12 @@
         "manifest",
         "asmdefs"
       ],
-      "references": 0,
+      "references": 1,
       "evalCases": [
         "depth-false-urp-inference",
         "depth-manifest-lock-drift-route"
-      ]
+      ],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-rendering",
@@ -1706,7 +1733,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-serialization",
@@ -1726,7 +1754,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-shader",
@@ -1811,7 +1840,8 @@
         "asmdefs"
       ],
       "references": 0,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-ui-reskin",
@@ -1833,7 +1863,8 @@
         "binding-inspection"
       ],
       "references": 3,
-      "evalCases": []
+      "evalCases": [],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "unity-ui-responsive",

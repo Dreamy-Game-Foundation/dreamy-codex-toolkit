@@ -1,100 +1,46 @@
 ---
 name: dreamy-assets
-description: Use Dreamy Assets and Addressables-style loading with explicit owner, cache, in-flight dedupe, cancellation, failure, prefab instantiation, and release policy.
+description: Load, cache, instantiate and release Unity Addressables/Resources via Dreamy AssetLoader with explicit owner lifetime and cancellation.
 requires.packages: ["com.dreamy.assets"]
 ---
 
 # Dreamy Assets
 
-## Purpose
+## Scope
 
-Keep runtime content loading from leaking handles, mutating closed UI, or scattering asset ownership across leaves.
+Use for asset loading, shared in-flight deduplication, typed caching, prefab instantiation, and explicit unload/release in projects with `com.dreamy.assets`.
+**Hard gate:** Never load an asset without naming the exact owner responsible for calling unload/release and cancelling in-flight loads when that owner closes or destroys.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Single Lifetime Owner:** A feature controller, `PanelManager`, or scene scope owns the load handle and its release; leaf views/pooled items receive ready assets or sprites rather than opening unmanaged loads.
+- **In-Flight Dedupe & Cancellation:** Pass a cancellation token tied to the caller's lifetime (`destroyCancellationToken` / `GetCancellationTokenOnDestroy()` / panel close CTS). Guard against owner destruction after `await`.
+- **Fail-Safe & No Double Release:** Handle missing keys/failed Addressables loads gracefully without corrupting cache state; track release ownership idempotently so scene teardown cannot double-release shared cached assets.
+- **Keep `Resources/` Bounded:** Prefer Addressables for large/dynamic content (sprites, prefabs, audio); reserve `Resources` for tiny always-resident bootstrap assets.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Fire-and-forget load inside UI list item, no cancellation, no release owner
+async void Bind(string iconKey) {
+    iconImage.sprite = await loader.LoadAsync<Sprite>(iconKey); // may mutate destroyed Image + leaks handle
+}
 
-## Domain Model
-
-Asset request -> owner -> in-flight lookup -> load/progress -> cache/instantiate -> consumer lifetime -> release.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Static scene-only reference can be serialized.
-- Runtime dynamic asset uses verified loader/Addressables owner.
-- Frequent pooled prefab loads once at pool/service owner.
-- Large remote content requires progress, failure, cancellation, and size policy.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Who loads knows who releases.
-- Loader/service owns in-flight dedupe and cache policy.
-- Project owns Addressables groups/profiles/build config.
-
-## Anti-patterns
-
-- Release immediately after returning loaded result.
-- Random Addressables calls in list items.
-- Cancelled panel load still binds hidden UI.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Async UniTask with owner CTS + validity guard; release owned at feature/panel scope
+public async UniTask BindIconAsync(string iconKey, CancellationToken ct) {
+    var sprite = await _assetLoader.LoadAsync<Sprite>(iconKey, ct);
+    if (ct.IsCancellationRequested || this == null) return;
+    iconImage.sprite = sprite;
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Inspect Dreamy package compatibility before using package APIs.
-- Keep observed facts, intended contracts, and unresolved hypotheses separate.
-- Route project-specific glue to project code and reusable capability to package/shared ownership only when dependency direction is clean.
-
-## Allowed Claims
-
-Dreamy package APIs are allowed only when backed by `compatibility/dreamy-packages.json` and not listed as drift or unsupported.
+- Verify every load path has a matching unload/release path on panel close, feature exit, or scene transition.
+- Verify cancellation mid-load does not throw unobserved exceptions or touch destroyed objects.
+- Run `dreamy-kit harness asmdef`, `meta-integrity`, and compile/tests (or report exact degraded reason).
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Read `references/load-ownership.md` when the task touches this skill's deeper load ownership behavior.
-- Read `references/addressables-policy.md` when the task touches this skill's deeper addressables policy behavior.
+- `references/api-contract.md` — verified `com.dreamy.assets` v0.1.1 commit, assemblies, and dependencies.
+- `references/load-ownership.md`, `references/addressables-policy.md` — read when modifying cache or shared load lifetimes.

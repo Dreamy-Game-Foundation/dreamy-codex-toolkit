@@ -43,6 +43,7 @@
     "presets/unity-production.json",
     "presets/unity-full.json",
     "presets/dreamy-project.json",
+    "presets/dreamy-lean.json",
     "presets/dreamy-production.json",
     "presets/dreamy-package.json",
     "presets/dreamy-template.json",

@@ -4,12 +4,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node: >=20](https://img.shields.io/badge/node-%3E%3D20-green.svg)](package.json)
 
-**Dreamy Codex Toolkit** is a standardized AI agent, skill, and configuration toolkit designed for development within the **Dreamy Unity Ecosystem**. The current supported runtime is **OpenAI Codex**; Claude and Antigravity are reference/experimental targets until dedicated adapters, file formats, and fixture tests exist.
+**Dreamy Codex Toolkit** is a standardized AI agent, skill, memory, and verification harness toolkit designed for **Senior Unity & Dreamy Ecosystem** development across **OpenAI Codex**, **Claude Code**, and **Google Antigravity** (`--runtime codex|claude|antigravity|all`; defaults to `codex` for backward compatibility). Adapters, installers, hooks, plugin exporters, and static harness checks are fixture- and E2E-tested; live native hook delivery in each app and real Unity Editor runs remain separate acceptance gates.
 
 `toolkit.json` serves as the canonical source of truth for versioning, maturity, presets, modules, rules, skills, and harness metadata.
 
 <!-- DREAMY-CATALOG:START -->
-Catalog: **95 skills, 15 agent templates, 50 rules, 10 modules, 10 presets and 210 eval cases**. Counts describe the catalog, not measured model success.
+Catalog: **95 skills, 15 agent templates, 50 rules, 10 modules, 11 presets and 210 eval cases**. Counts describe the catalog, not measured model success.
 <!-- DREAMY-CATALOG:END -->
 
 For responsive uGUI prefab changes, use experimental [`unity-ui-responsive`](skills/unity-ui-responsive/SKILL.md) in `unity-core`; see the [Vietnamese guide and validation limits](docs/unity-ui-responsive.vi.md). SafeArea contains interactive content while full-bleed backgrounds remain outside.
@@ -266,6 +266,7 @@ dreamy-kit purge
 | `unity-production` | Commercial Unity project | Advanced Unity optimization, UI, safety & asset rules |
 | `unity-full` | Complete Unity setup | Full suite of Unity systems, rendering, gameplay & mobile |
 | `interface-design` | Optional UI design | Web, tool and Unity Editor presentation; Geist-inspired defaults, responsive states and commercial asset guidance |
+| `dreamy-lean` | Low-quota Dreamy game | Core Unity foundations + auto-filtered `com.dreamy.*` skills only (**~75% less Tier-1 metadata** vs `dreamy-full`) |
 | **`dreamy-project`** *(Default)* | Standard Dreamy game | Auto-detects `com.dreamy.*` packages and installs relevant skills |
 | `dreamy-production` | Enterprise Dreamy game | Full Dreamy project setup with strict safety & release gates |
 | `dreamy-package` | Dreamy UPM package | Tailored for package maintainers, asmdef & API compatibility |
@@ -284,10 +285,16 @@ Commands default to the current directory unless `--target global` is specified.
 | :--- | :--- | :--- |
 | `setup` / `init` | Interactive step-by-step setup wizard | *(None)* |
 | `harness` | Runs evidence harness operations and preserves harness exit codes | `[operation] [target]`, `--target PATH` |
-| `install` | Installs agents, skills, and `AGENTS.md` block; refreshes a single existing Dreamy block | `--target PATH\|global`, `--preset NAME`, `--dry-run`, `--json` |
-| `update` | Refreshes managed assets to latest version | `--target PATH\|global`, `--force`, `--backup`, `--dry-run`, `--json` |
-| `uninstall` | Removes managed files from current project or global target | `--target PATH\|global`, `--force`, `--dry-run`, `--json` |
-| **`purge`** | **Purges all known global Dreamy managed assets (`~/.codex` and `~/.agents`)** | `--dry-run`, `--json` |
+| `install` | Installs agents, path-scoped rules, skills, and `AGENTS.md`/`CLAUDE.md` block | `--target PATH\|global`, `--preset NAME`, `--runtime codex\|claude\|antigravity\|all`, `--hooks off\|minimal\|standard\|strict`, `--dry-run`, `--json` |
+| `update` | Refreshes managed assets across installed runtimes | `--target PATH\|global`, `--runtime ...`, `--force`, `--backup`, `--dry-run`, `--json` |
+| `uninstall` | Removes owned files (ref-counted when multiple runtimes share `.agents/skills` & `AGENTS.md`) | `--target PATH\|global`, `--runtime ...`, `--force`, `--dry-run`, `--json` |
+| **`purge`** | **Purges known global Dreamy managed assets** | `--runtime ...`, `--dry-run`, `--json` |
+| `index` | Zero-LLM-call static Unity/Dreamy architecture & live `com.dreamy.*` API indexer (`.dreamy/project-map.md` + `.dreamy/dreamy-api-surface.md`) | `--target PATH`, `--json` |
+| `remember` / `decisions` | Git-friendly JSONL architectural decision & convention memory (`.dreamy/decisions.jsonl`) | `--kind adr\|gotcha\|convention\|api`, `--scope PATH`, `--summary TEXT`, `--files a,b` |
+| `learn` | 1-command fast learning: records failure, saves candidate lesson, tracks recurrence, and optionally verifies | `--trigger TEXT`, `--action TEXT`, `--files a,b`, `--verify validate\|static-unity\|unit\|unity` |
+| `export-plugin` | Exports self-contained native Claude Code (`.claude-plugin/plugin.json`) or Antigravity (`plugin.json` + root `hooks.json`) plugin bundle | `--runtime claude\|antigravity`, `--preset NAME`, `--out PATH`, `--with-unity-mcp`, `--dry-run` |
+| `mcp` | Non-destructive opt-in MCP server config (`status`, `configure`, `remove`) | `--runtime claude\|antigravity\|codex`, `--target PATH\|global`, `--url URL \| --command CMD` |
+| `migrate` | Non-destructive marker migration (`DREAMY-CODEX` → `DREAMY-TOOLKIT`) | `--target PATH`, `--dry-run`, `--json` |
 | `doctor` | Runs diagnostic health checks | `--target PATH\|global`, `--json`, `--fix` |
 | `detect` | Inspects Unity engine & `com.dreamy.*` packages | `--target PATH`, `--json` |
 | `validate` | Validates schemas, rules, and acceptance tests | *(None)* |

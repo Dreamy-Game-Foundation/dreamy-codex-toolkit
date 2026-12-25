@@ -1,89 +1,43 @@
 ---
 name: unity-memory
-description: Use Unity memory, GC allocations, managed/native heap, texture/audio memory, Addressables bundles, object lifetime, and profiling evidence with Unity-safe ownership, serialized asset safety, and verification evidence.
+description: Eliminate Unity GC spikes, managed/native heap leaks, texture/audio bloat and unreleased handles using pooled allocations and profiler evidence.
 ---
 
 # Unity Memory
 
-## Purpose
+## Scope
 
-Guide Unity memory, GC allocations, managed/native heap, texture/audio memory, Addressables bundles, object lifetime, and profiling evidence for Unity projects.
+Use for GC allocation elimination, managed/native memory leaks, texture/audio memory budgets, object pooling, and unreleased Addressables/RenderTexture/Mesh/Material cleanup.
+**Hard gate:** Never guess memory bottlenecks or rewrite clean cold-path code without profiler/allocation evidence. Eliminate per-frame hot-path GC first and guarantee symmetric disposal for every manually allocated Unity native object (`new Material`, `new RenderTexture`, `new Texture2D`, `NativeArray`).
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Zero-GC Frame Loops:** Remove LINQ, capturing lambdas, string concat, `params` arrays, boxing, and allocating physics queries (`OverlapSphere`/`RaycastAll`) from `Update`/`FixedUpdate`. Use `NonAlloc` APIs, `List<T>.Clear()`, `ObjectPool<T>`, and `TMP_Text.SetText`.
+- **Native Object Disposal:** Manually instantiated `Material`, `Texture2D`, `RenderTexture`, `Mesh`, and `NativeArray<T>` are NOT freed by C# GC — explicitly call `Destroy(obj)` / `Release()` / `Dispose()` in `OnDestroy`.
+- **Asset Memory Hygiene:** Use mobile texture compression (ASTC), disable `Read/Write Enabled` on textures/meshes unless CPU reads are required, and release unused Addressables bundles on scene exit.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Allocates array + LINQ enumerator every FixedUpdate
+void FixedUpdate() {
+    var hits = Physics.OverlapSphere(pos, r).Where(c => c.CompareTag("Enemy")).ToList();
+}
 
-## Domain Model
-
-Budget -> Capture -> Allocation/Retainer -> Owner -> Fix -> BeforeAfterCapture.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Profile before optimizing.
-- Texture/audio/import settings affect memory.
-- Release does not free retained references.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Inspect project settings/assets before mutation.
-- Keep authoring asset, runtime owner, and platform budget separate.
-
-## Anti-patterns
-
-- Cache forever.
-- Claim memory fix without capture.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Preallocated NonAlloc buffer with zero GC allocation per physics step
+private readonly Collider[] _hitBuffer = new Collider[32];
+void FixedUpdate() {
+    int count = Physics.OverlapSphereNonAlloc(pos, r, _hitBuffer, _enemyMask);
+    for (int i = 0; i < count; i++) ProcessEnemy(_hitBuffer[i]);
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Allowed Claims
-
-Only claim installed package, Unity, platform, or Dreamy behavior after inspecting manifests, project files, compatibility data, or harness evidence.
+- Run `dreamy-kit harness architecture-lint` for static hot-path smells.
+- Capture Unity Profiler / Memory Profiler snapshots before and after optimization; never claim MB/GC savings without measured data.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- `unity-foundations/references/unity6-senior-idioms.md` — Unity 6 zero-GC hot-path checklist.
+- Pair with `unity-profiling` and `dreamy-mobile`.

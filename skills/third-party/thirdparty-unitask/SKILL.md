@@ -1,98 +1,44 @@
 ---
 name: thirdparty-unitask
-description: Use UniTask cancellation, player loop timing, `UniTaskVoid`, `.Forget`, exception observation, `WhenAll`, and Unity lifetime ownership with explicit Unity lifecycle, version detection, ownership, and verification.
+description: Use Cysharp UniTask safely in Unity for zero-allocation async flows, destroy/panel cancellation, Forget exception handling and PlayerLoop timing.
+requires.packages: ["com.cysharp.unitask"]
 ---
 
-# Thirdparty Unitask
+# Third-Party: UniTask
 
-## Purpose
+## Scope
 
-Guide UniTask cancellation, player loop timing, `UniTaskVoid`, `.Forget`, exception observation, `WhenAll`, and Unity lifetime ownership without assuming absent packages or hiding lifecycle/handle ownership.
+Use for `Cysharp.Threading.Tasks.UniTask` async methods, cancellation tokens, `.Forget()`, `UniTask.WhenAll`, and `PlayerLoopTiming` in Unity projects with `com.cysharp.unitask`.
+**Hard gate:** Never write `async UniTaskVoid` without a cancellation token and exception policy, never ignore returned `UniTask` without `.Forget(ex => ...)`, and never await the same non-`Preserve()` `UniTask` twice!
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Standardize on UniTask:** When `com.cysharp.unitask` is installed (Dreamy stack), prefer `UniTask` over `System.Threading.Tasks.Task` and Coroutines for Unity main-thread async flows to avoid heap allocations.
+- **Cancellation Tokens Everywhere:** Pass `CancellationToken ct` through every async service/loader method; derive from `this.GetCancellationTokenOnDestroy()` (or Unity 6 `destroyCancellationToken`) linked with panel/scope CTS.
+- **Suppress Expected Cancellation Cleanly:** Use `.SuppressCancellationThrow()` on hot cancel paths (e.g. debounced UI/AI cancel) to avoid throwing/allocating `OperationCanceledException`.
+- **Single-Await Rule:** A `UniTask` struct is pooled and can be awaited ONLY ONCE; call `.Preserve()` if multiple callers must await the same in-flight operation.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Unobserved UniTask + missing cancellation + double-await bug
+LoadAsync(); // warning/unobserved exception!
 
-## Domain Model
-
-Owner -> CancellationToken -> UniTask/WhenAll -> ExceptionObservation -> ContinuationOwnerCheck -> Result/Cancellation.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Object-tied tasks cancel on destroy.
-- Panel-tied tasks cancel on close/hide when stale result matters.
-- Fire-and-forget observes errors.
-- async void only at callback boundary.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Check manifest/lock before using package APIs.
-- Wrap vendor behavior at service/owner boundaries rather than scattering calls through leaves.
-
-## Anti-patterns
-
-- Lost exceptions in .Forget.
-- Continuation mutates destroyed object.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Explicit CTS, SuppressCancellationThrow, and observed Forget at boundary
+public async UniTask ShowWithDelayAsync(CancellationToken ct) {
+    bool canceled = await UniTask.Delay(300, cancellationToken: ct).SuppressCancellationThrow();
+    if (canceled || this == null) return;
+    ApplyVisuals();
+}
+// Caller boundary: ShowWithDelayAsync(destroyCancellationToken).Forget(Debug.LogException);
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Prefer Dreamy wrappers when verified and already used by the project.
-- If Dreamy compatibility records mark drift, treat integration as a blocker or explicit assumption.
-
-## Allowed Claims
-
-Only claim third-party APIs or version behavior when the package is present in `Packages/manifest.json`, lock data, or `compatibility/third-party.json`.
+- Check every `UniTask` call site for cancellation propagation, single-await safety, and observed `.Forget(...)`.
+- Confirm `com.cysharp.unitask` is declared in `Packages/manifest.json` (especially when using `com.dreamy.dataconfig`).
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Read `references/cancellation.md` when the task touches this skill's deeper cancellation behavior.
-- Read `references/fire-and-forget.md` when the task touches this skill's deeper fire and forget behavior.
-- Read `references/player-loop.md` when the task touches this skill's deeper player loop behavior.
-- Read `references/unity-lifecycle.md` when the task touches this skill's deeper unity lifecycle behavior.
+- `references/cancellation.md`, `references/fire-and-forget.md`, `references/player-loop.md`, `references/unity-lifecycle.md` — read only when touching that UniTask surface.
+- `unity-async` — general Unity async ownership rules.

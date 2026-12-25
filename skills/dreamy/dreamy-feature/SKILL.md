@@ -1,99 +1,45 @@
 ---
 name: dreamy-feature
-description: Orchestrate cross-domain Dreamy features across package capability, project ownership, config, save, services, UI, assets, tests, and evidence.
+description: Orchestrate end-to-end Dreamy Unity features across GameInstaller, DataConfig, Datasave, Runtime services, UI presenters, assets, audio and tests.
 ---
 
 # Dreamy Feature
 
-## Purpose
+## Scope
 
-Use this to route a feature before implementation when more than one Dreamy/gameplay/system area is involved.
+Use as the entry orchestrator when a feature spans 2+ Dreamy domains (config + save + runtime service + UI + assets + audio/feedback). For a single-domain change, activate the narrower skill directly.
+**Hard gate:** Before writing code, inspect `.dreamy/project-map.md` (run `dreamy-kit index` if stale/missing), `Packages/manifest.json`, and existing feature owners. Define the data/ownership split first; never put feature glue inside reusable packages.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Strict 4-Layer Ownership Split:**
+  1. **Static Definition** (`com.dreamy.dataconfig`) — designer balance/catalog rows, immutable at runtime.
+  2. **Persistent Player State** (`com.dreamy.datasave`) — versioned mutable state keyed by stable IDs.
+  3. **Transient Session State** (`Assets/_Project/.../Runtime`) — in-memory combat/match/UI tab state; never persisted.
+  4. **Presentation** (`com.dreamy.ui` + `com.dreamy.audio` + `com.dreamy.feedback`) — Views render DTOs and emit intent; Presenters call Services.
+- **Dependency Direction:** `Dreamy.* packages` → `Project Core/Domain` → `Feature Service` → `Presenter` → `View`. Never allow a package to reference `Assets/_Project`, and never allow Runtime asmdefs to reference Editor asmdefs.
+- **Composition Root Wiring:** Register services once in `GameInstaller` (or feature root); pass explicit interfaces/collaborators to pure C# services so domain logic is testable in EditMode without loading scenes.
 
-## When Not To Use
+### C# Pattern (Vertical Slice Wiring)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
-
-## Domain Model
-
-Feature request -> capability check -> project/package owner -> DataConfig/Datasave/runtime split -> service/UI/asset routing -> tests/evidence.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Existing package/project owner exists? Use it.
-- Project-specific? Keep under project feature boundary.
-- Reusable across games? Consider package after dependency check.
-- Static definition? DataConfig.
-- Persistent player state? Datasave.
-- Session state? Runtime owner.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Shop: offers in DataConfig, balances in Datasave, transaction in service, UI sends intent.
-- Unit upgrade: cost curve in DataConfig, owned count/level in Datasave, card UI renders state.
-
-## Anti-patterns
-
-- UI directly mutates save or economy.
-- Package candidate references current project code.
-- Asset loading policy hidden inside a panel/list item.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+```csharp
+// Pure C# domain service (EditMode-testable, zero MonoBehaviour/ServiceLocator dependency)
+public sealed class UpgradeService {
+    private readonly IUpgradeConfig _config;
+    private readonly IUpgradeSave _save;
+    public UpgradeService(IUpgradeConfig config, IUpgradeSave save) { _config = config; _save = save; }
+    public bool TryUpgrade(string unitId) { /* validate cost from _config, commit atomically to _save */ return true; }
+}
+// Presenter resolves UpgradeService once at root boundary, binds to UpgradePanel view events,
+// triggers Audio/Feedback ONLY after UpgradeService returns success.
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Inspect Dreamy package compatibility before using package APIs.
-- Keep observed facts, intended contracts, and unresolved hypotheses separate.
-- Route project-specific glue to project code and reusable capability to package/shared ownership only when dependency direction is clean.
-
-## Allowed Claims
-
-Dreamy package APIs are allowed only when backed by `compatibility/dreamy-packages.json` and not listed as drift or unsupported.
+- Verify assembly direction (`dreamy-kit harness asmdef`), `.meta` integrity (`dreamy-kit harness meta-integrity`), and C# static architecture rules (`dreamy-kit harness architecture-lint`).
+- Add pure C# / EditMode tests for domain transitions and save migration; test UI reopen & cancellation cleanup when UI is touched.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- `references/vertical-slice-blueprint.md` — full end-to-end blueprint wiring all Dreamy packages cleanly.
+- Read specific package skills (`dreamy-core`, `dreamy-ui`, `dreamy-assets`, `dreamy-dataconfig`, `dreamy-datasave`, `dreamy-audio`, `dreamy-feedback`) only for the layers this feature touches.

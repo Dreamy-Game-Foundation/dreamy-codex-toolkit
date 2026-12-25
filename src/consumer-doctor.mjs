@@ -69,7 +69,7 @@ export async function consumerDoctor(
   const harnessProbe = spawnSync(process.execPath, [path.join(toolkitRoot, "harness/dreamy-harness"), "help"], { encoding: "utf8", timeout: 10000 });
   const staticHarness = {
     status: harnessProbe.status === 0 && !harnessProbe.error ? "available" : "unavailable",
-    operations: ["project-inspect", "asmdef", "package-check", "meta-integrity", "serialized-diff", "csharp-editor-leak"],
+    operations: ["project-inspect", "asmdef", "package-check", "meta-integrity", "serialized-diff", "csharp-editor-leak", "architecture-lint", "static-unity"],
     requiresUnity: false,
     availabilityProbe: "help",
     execution: "not-run",

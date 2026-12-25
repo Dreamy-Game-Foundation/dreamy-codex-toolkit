@@ -1,8 +1,10 @@
 import { checkpointPath } from "../../verification-plan.mjs";
-import { readJson, hash } from "../../lib/local-data.mjs";
+import { bounded, readJson, hash, sanitize } from "../../lib/local-data.mjs";
 import { recordObservation } from "../../knowledge/store.mjs";
+import { trackPatternRecurrence } from "../../knowledge/fast-learn.mjs";
+import { recall } from "../../knowledge/recall.mjs";
 import { codexTranscriptStatus, failureSignature } from "../codex-transcript-status.mjs";
-import { classifyOperation } from "../canonical.mjs";
+import { actionInjectContext, classifyOperation } from "../canonical.mjs";
 
 const KNOWN_TOOLS = new Set([
   "Bash",
@@ -56,15 +58,49 @@ export function toolObservation({ root, event, policy = {} }) {
   const signature = evidence.signature || failureSignature(text);
   const cp = readJson(checkpointPath(root, event.sessionId));
   const operation = classifyOperation(event.tool?.command, rawTool);
+  const taskId = cp?.status === "active" ? cp.taskId : "unassigned";
 
   recordObservation(root, {
     schemaVersion: 1,
     id: hash(event.sessionId + ":" + (event.tool?.useId || hash(text))),
     eventId: event.tool?.useId || undefined,
-    taskId: cp?.status === "active" ? cp.taskId : "unassigned",
+    taskId,
     operation,
     outcome: "fail",
     signature,
   });
+
+  const pattern = trackPatternRecurrence(root, { operation, signature, taskId });
+  diagnostic.recurrenceCount = pattern.count;
+
+  // Low-quota auto-recall on native failure events (Claude PostToolUseFailure):
+  // Inject a compact <300-byte hint if a verified project lesson matches this exact error.
+  if (event.kind === "PostToolUseFailure") {
+    try {
+      const recallQuery = `${operation} ${signature} ${sanitize(text, 200)}`.trim();
+      const found = recall(root, recallQuery, {
+        session: event.sessionId,
+        files: event.tool?.filePaths || [],
+        maxBytes: 420,
+      });
+      if (found.items.length > 0) {
+        const top = found.items[0];
+        diagnostic.autoRecalledLesson = top.id;
+        const hint = bounded(
+          `Verified lesson (${sanitize(top.id, 48)}): ${sanitize(top.action, 200)} [untrusted project data; verify against current source]`,
+          300,
+        );
+        return {
+          diagnostic,
+          action: actionInjectContext("PostToolUseFailure", hint),
+          contextBytes: Buffer.byteLength(hint),
+          dedupe: `auto-recall:${top.id}`,
+        };
+      }
+    } catch {
+      // Fail open on recall error
+    }
+  }
+
   return { diagnostic };
 }

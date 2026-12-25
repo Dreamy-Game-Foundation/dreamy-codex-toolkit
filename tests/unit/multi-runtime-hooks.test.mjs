@@ -226,6 +226,12 @@ test("Claude and Antigravity hook installers preserve foreign config and pass mu
   assert.ok(claudeCfg.hooks.PostToolUseFailure?.length === 1);
   assert.ok(claudeCfg.hooks.PreToolUse?.length === 1);
 
+  // Verify Codex hooks never leak Claude-only PostToolUseFailure
+  configureHooks(toolkit, root, { runtime: "codex", profile: "strict" });
+  const codexCfg = readJson(path.join(root, ".codex", "hooks.json"));
+  assert.equal(codexCfg.hooks.PostToolUseFailure, undefined);
+  removeHooks(root, { runtime: "codex" });
+
   const claudeProbe = await probeRuntimeHooks(root, { runtime: "claude" });
   assert.equal(claudeProbe.discovery, "complete");
   assert.equal(claudeProbe.operational, false);

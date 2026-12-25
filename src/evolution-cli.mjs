@@ -12,6 +12,14 @@ import {
 } from "./knowledge/store.mjs";
 import { verifyLesson } from "./knowledge/eligibility.mjs";
 import { recall, explainLesson } from "./knowledge/recall.mjs";
+import { buildProjectMap } from "./knowledge/project-map.mjs";
+import {
+  forgetDecision,
+  listDecisions,
+  recallDecisions,
+  rememberDecision,
+} from "./knowledge/decisions.mjs";
+import { fastLearn, suggestSkills } from "./knowledge/fast-learn.mjs";
 import { writeCheckpoint, runVerification } from "./verification-plan.mjs";
 import {
   proposeSkill,
@@ -28,8 +36,11 @@ import { readJson } from "./lib/local-data.mjs";
 import { rolloutSnapshot } from "./rollout-snapshot.mjs";
 
 export async function evolutionCommand(toolkitRoot, argv) {
-  const [group, action, ...rest] = argv,
-    options = {},
+  const SINGLE_WORD = new Set(["index", "remember", "learn"]);
+  const group = argv[0];
+  const action = SINGLE_WORD.has(group) ? null : argv[1];
+  const rest = SINGLE_WORD.has(group) ? argv.slice(1) : argv.slice(2);
+  const options = {},
     pos = [];
   const allowed = new Set([
     "target",
@@ -44,10 +55,26 @@ export async function evolutionCommand(toolkitRoot, argv) {
     "name",
     "report",
     "command",
+    "kind",
+    "scope",
+    "summary",
+    "rationale",
+    "files",
+    "packages",
+    "trigger",
+    "action",
+    "root-cause",
+    "operation",
+    "signature",
+    "task",
+    "verify",
+    "error",
+    "min-count",
+    "id",
   ]);
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
-    if (["--json", "--dry-run", "--record-receipts", "--native"].includes(a))
+    if (["--json", "--dry-run", "--record-receipts", "--native", "--include-decisions"].includes(a))
       options[a.slice(2)] = true;
     else if (a.startsWith("--")) {
       if (
@@ -173,12 +200,52 @@ export async function evolutionCommand(toolkitRoot, argv) {
   else if (group === "lessons" && action === "prune")
     result = pruneObservations(root);
   else if (group === "lessons" && action === "recall") {
-    if (!options.query) throw Error("--query required");
-    result = recall(root, options.query, {
+    if (!options.query && !options.error) throw Error("--query required");
+    result = recall(root, options.query || "", {
       session: options.session || "explicit",
+      files: options.files ? options.files.split(",").filter(Boolean) : [],
+      error: options.error || "",
+      includeDecisions: Boolean(options["include-decisions"]),
     });
   } else if (group === "lessons" && action === "export")
     result = { schemaVersion: 1, lessons: listRecords(root, "lessons") };
+  else if (group === "decisions" && action === "list")
+    result = { schemaVersion: 1, decisions: listDecisions(root) };
+  else if (group === "decisions" && action === "recall")
+    result = recallDecisions(root, {
+      query: options.query || "",
+      files: options.files ? options.files.split(",").filter(Boolean) : [],
+      packages: options.packages ? options.packages.split(",").filter(Boolean) : [],
+    });
+  else if (group === "decisions" && action === "forget")
+    result = forgetDecision(root, pos[0]);
+  else if (group === "remember")
+    result = rememberDecision(root, {
+      id: options.id,
+      kind: options.kind || "adr",
+      scope: options.scope || ".",
+      summary: options.summary || [action, ...pos].filter(Boolean).join(" "),
+      rationale: options.rationale || "",
+      files: options.files ? options.files.split(",").filter(Boolean) : [],
+      packages: options.packages ? options.packages.split(",").filter(Boolean) : [],
+    });
+  else if (group === "learn")
+    result = fastLearn(toolkitRoot, root, {
+      id: options.id,
+      taskId: options.task,
+      operation: options.operation || "validate",
+      signature: options.signature,
+      trigger: options.trigger,
+      action: options.action,
+      rootCause: options["root-cause"] || "",
+      files: options.files ? options.files.split(",").filter(Boolean) : [],
+      verifyCommand: options.verify || null,
+    });
+  else if (group === "index") {
+    const built = buildProjectMap(root, { toolkitRoot, write: true });
+    result = { ...built, map: undefined, apiSurface: undefined };
+  } else if (group === "skills" && action === "suggest")
+    result = suggestSkills(root, { minCount: options["min-count"] ? Number(options["min-count"]) : 2 });
   else if (group === "task" && action === "checkpoint") {
     if (!options.session) throw Error("--session required");
     result = writeCheckpoint(root, options.session, input());

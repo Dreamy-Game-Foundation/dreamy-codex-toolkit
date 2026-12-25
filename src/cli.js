@@ -390,7 +390,11 @@ function formatDetectOutput(profile) {
 }
 
 async function main() {
-  if (["context", "hooks", "lessons", "skills", "task", "rollout"].includes(process.argv[2])) {
+  if (
+    ["context", "hooks", "lessons", "skills", "task", "rollout", "index", "remember", "decisions", "learn"].includes(
+      process.argv[2],
+    )
+  ) {
     return evolutionCommand(root, process.argv.slice(2));
   }
   const { cmd, args } = parseArgs(process.argv.slice(2));
@@ -462,12 +466,15 @@ async function main() {
     await validateArtifacts();
     const homes = runtimeHomes();
     const requestedRuntimes = args.runtimeProvided ? parseRuntimes(args.runtime) : null;
-    const primaryRuntime = requestedRuntimes ? requestedRuntimes[0] : "codex";
-    const target = resolveTarget(args.target, primaryRuntime);
+    const initialRuntime = requestedRuntimes ? requestedRuntimes[0] : "codex";
+    let target = resolveTarget(args.target, initialRuntime);
     const existingStatePath = findInstallStatePath(target);
     const existingState = fs.existsSync(existingStatePath) ? readJson(existingStatePath) : null;
     if (existingState && !args.presetProvided) args.preset = existingState.preset || args.preset;
     const activeRuntimes = requestedRuntimes ?? (existingState?.installedRuntimes ?? ["codex"]);
+    if (!requestedRuntimes && activeRuntimes[0] !== initialRuntime) {
+      target = resolveTarget(args.target, activeRuntimes[0]);
+    }
     const toolkit = readJson(path.join(root, "toolkit.json"));
     const pkg = readJson(path.join(root, "package.json"));
     const profile = profileForTarget(root, target, args.preset);
@@ -627,9 +634,12 @@ async function main() {
     console.log(JSON.stringify(report));
   } else {
     console.log(`dreamy-kit commands:
+  index [--target PATH] [--json]  (0-LLM static Unity/Dreamy architecture map -> .dreamy/project-map.md)
+  remember --summary "..." [--kind adr|gotcha|convention|api] [--scope PATH] [--rationale "..."] [--files a,b]
+  decisions list|recall|forget | learn --trigger "..." --action "..." [--files a,b] [--verify validate|unit|unity]
   context report | hooks configure/doctor/probe/smoke/recover [--runtime codex|claude|antigravity]
   lessons list/show/record/verify/recall/explain/forget/prune/export
-  task checkpoint/verify | skills draft/propose/prepare-evaluation/revise/promote | rollout snapshot
+  task checkpoint/verify | skills draft/propose/prepare-evaluation/revise/promote/suggest | rollout snapshot
   setup / init
   validate
   harness [operation] [target] [--out-dir PATH]

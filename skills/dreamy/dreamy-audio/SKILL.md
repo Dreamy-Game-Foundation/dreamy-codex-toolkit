@@ -1,98 +1,38 @@
 ---
 name: dreamy-audio
-description: Use Dreamy audio integration for music, SFX, mixer groups, user settings, pooling, feedback triggers, and localization-aware playback without invented APIs.
+description: Wire Dreamy Audio music, SFX, AudioKey catalogs, mixer buses, user volume settings and pooled playback without allocating per sound.
 requires.packages: ["com.dreamy.audio"]
 ---
 
 # Dreamy Audio
 
-## Purpose
+## Scope
 
-Route audio behavior through verified package capability and keep audio feedback separate from gameplay authority.
+Use for music, SFX, `AudioKey` catalogs, mixer bus routing, audio pooling, trigger components, and user mute/volume integration in projects with `com.dreamy.audio`.
+**Hard gate:** Never hardcode raw clip paths or instantiate temporary `AudioSource` GameObjects per SFX; route through verified `com.dreamy.audio` pool/service and mixer buses.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Typed Keys & Catalogs:** Reference sounds by `AudioKey` / catalog entry rather than string filenames so missing clips fail validation early.
+- **Feedback Follows Authority:** Trigger SFX from presenter/feedback listeners AFTER domain validation succeeds — never couple gameplay damage/economy truth to audio playback completion.
+- **Pool & Cooldown Discipline:** Use `com.dreamy.audio` pooling and throttle rapid repeated SFX (bullet hits, coin ticks) so mobile voice limits and GC stay bounded.
+- **Mixer & Settings Boundary:** Persist mute/volume settings through the settings owner and apply them to mixer buses at bootstrap and on setting change.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Allocates new GameObject per hit and bypasses user mixer volume
+AudioSource.PlayClipAtPoint(hitClip, transform.position);
 
-## Domain Model
-
-Audio cue/config -> request source -> audio service/mixer -> playback handle -> lifetime/stop/fade -> settings persistence.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Gameplay event may request audio; audio does not own gameplay result.
-- Music/crossfade is app or scene owner; one-shot SFX may be local if dependency is passed.
-- Volume/mute settings persist in Datasave/settings owner.
-- Localized VO/subtitle keys require localization owner.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Centralize mixer groups and volume settings.
-- Pool frequent audio sources only when profiling or platform cost justifies it.
-
-## Anti-patterns
-
-- Animation/audio callback grants reward.
-- Every button resolves global audio service.
-- Ignoring pause/resume and app focus.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Pooled playback via AudioKey on the SFX bus, triggered from feedback/presenter owner
+_audioService.PlaySfx(hitAudioKey); // verify exact method name in Packages/com.dreamy.audio
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Inspect Dreamy package compatibility before using package APIs.
-- Keep observed facts, intended contracts, and unresolved hypotheses separate.
-- Route project-specific glue to project code and reusable capability to package/shared ownership only when dependency direction is clean.
-
-## Allowed Claims
-
-Dreamy package APIs are allowed only when backed by `compatibility/dreamy-packages.json` and not listed as drift or unsupported.
+- Verify no `PlayClipAtPoint` or unmanaged `AudioSource` allocations were added on hot paths.
+- Check mute/volume persistence across restart and EditMode/PlayMode audio tests when Unity is available.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- `references/api-contract.md` — verified `com.dreamy.audio` v0.1.0 commit, assemblies, and test coverage.

@@ -80,11 +80,11 @@ export function contextIssues(root) {
       if (!fs.existsSync(path.join(dir, "references", m[1])))
         errors.push(`${e.name}: broken reference ${m[1]}`);
   }
-  if (
-    Buffer.byteLength(
-      fs.readFileSync(path.join(root, "templates/AGENTS.managed.md")),
-    ) > budgets.bootstrap
-  )
-    errors.push("Bootstrap template exceeds budget");
+  for (const tpl of ["templates/AGENTS.managed.md", "templates/CLAUDE.managed.md"]) {
+    const full = path.join(root, tpl);
+    if (fs.existsSync(full) && Buffer.byteLength(fs.readFileSync(full)) > budgets.bootstrap) {
+      errors.push(`Bootstrap template exceeds budget: ${tpl}`);
+    }
+  }
   return { errors, warnings };
 }

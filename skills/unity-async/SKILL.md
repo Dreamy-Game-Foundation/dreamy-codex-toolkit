@@ -1,89 +1,51 @@
 ---
 name: unity-async
-description: Use Unity async ownership for Tasks, UniTask, coroutines, callbacks, cancellation, exceptions, owner destruction, and UI close paths with Unity-safe ownership, serialized asset safety, and verification evidence.
+description: Enforce Unity async ownership for UniTask, Awaitable, Task and coroutines with cancellation on destroy/close, exception handling and owner validity checks.
 ---
 
 # Unity Async
 
-## Purpose
+## Scope
 
-Guide Unity async ownership for Tasks, UniTask, coroutines, callbacks, cancellation, exceptions, owner destruction, and UI close paths for Unity projects.
+Use for any async/await flow (`UniTask`, Unity 6 `Awaitable`, `Task`), coroutines, timers, or async callbacks in Unity gameplay, UI, or asset loading.
+**Hard gate:** Every async operation MUST have an explicit lifetime owner, a `CancellationToken` bound to destroy/hide/close, and observed exception handling. Never write `async void` gameplay/service methods.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Standardize Async Primitive:** If `com.cysharp.unitask` is installed (Dreamy stack), prefer `UniTask` uniformly; otherwise prefer Unity 6 `Awaitable` over raw `Task`/coroutines. Do not mix `Task.Run` with UnityEngine API calls (Unity APIs are main-thread only).
+- **Two Cancellation Scopes:**
+  - *Object lifetime:* `destroyCancellationToken` (Unity 6) or `this.GetCancellationTokenOnDestroy()` (UniTask).
+  - *Transient/re-entrant scope (panel show, skill cast, search debounce):* create a child `CancellationTokenSource` linked to destroy token; cancel & dispose it on hide/re-trigger/destroy.
+- **Post-Await Validity:** Cancellation is normal control flow (do not log `OperationCanceledException` as an error); always check `ct.IsCancellationRequested || this == null` before mutating Unity objects after `await`.
+- **Observe Failures:** Fire-and-forget entrypoints must use `.Forget(ex => ...)` or explicit try/catch so exceptions are never silently swallowed.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: async void, no cancellation, mutates destroyed component after await
+async void RefreshAsync() {
+    var data = await _service.FetchAsync();
+    label.text = data.Title; // MissingReferenceException if panel closed/destroyed!
+}
 
-## Domain Model
-
-Owner -> AsyncOperation -> Cancellation -> Await/Callback -> OwnerValidity -> Result/Cleanup.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Every async operation has owner.
-- Cancellation expected on destroy/close.
-- Observe exceptions.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Inspect project settings/assets before mutation.
-- Keep authoring asset, runtime owner, and platform budget separate.
-
-## Anti-patterns
-
-- async void gameplay flow.
-- Mutate destroyed object after await.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Linked CTS, cancelled on hide/re-entry, safe post-await guard
+private CancellationTokenSource _cts;
+public async UniTask RefreshAsync() {
+    _cts?.Cancel(); _cts?.Dispose();
+    _cts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+    var ct = _cts.Token;
+    var data = await _service.FetchAsync(ct);
+    if (ct.IsCancellationRequested || this == null) return;
+    label.SetText(data.Title);
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Allowed Claims
-
-Only claim installed package, Unity, platform, or Dreamy behavior after inspecting manifests, project files, compatibility data, or harness evidence.
+- Test destroy-mid-await and rapid double-call/reopen cancellation paths.
+- Run `dreamy-kit harness architecture-lint` to verify zero unguarded `async void` methods.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- `unity-foundations/references/unity6-senior-idioms.md` — `UniTask` vs Unity 6 `Awaitable` & Domain Reload rules.
+- `rules/csharp/async-lifetime.md` — canonical async lifetime invariants.

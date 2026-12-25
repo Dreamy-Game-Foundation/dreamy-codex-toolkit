@@ -1,89 +1,52 @@
 ---
 name: unity-addressables
-description: Use Unity Addressables loading, labels, catalogs, groups, profiles, analyze/build, handles, release, instantiate, and remote content with Unity-safe ownership, serialized asset safety, and verification evidence.
+description: Manage Unity Addressables handles, labels, groups, remote catalogs, prefab instantiation and deterministic release without handle leaks or double-release bugs.
 ---
 
 # Unity Addressables
 
-## Purpose
+## Scope
 
-Guide Unity Addressables loading, labels, catalogs, groups, profiles, analyze/build, handles, release, instantiate, and remote content for Unity projects.
+Use for `com.unity.addressables` loading (`LoadAssetAsync`, `InstantiateAsync`), labels, groups, profiles, remote catalogs, and handle release lifetimes. When `com.dreamy.assets` is installed, prefer routing through `dreamy-assets` (`AssetLoader`).
+**Hard gate:** Every `AsyncOperationHandle` or `InstantiateAsync` instance MUST have a single explicit owner that releases it exactly once (`Addressables.Release` / `ReleaseInstance`). Never drop handles on the floor or release a handle still referenced by active scenes/UI.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Handle Ownership & Idempotent Release:** Store the `AsyncOperationHandle<T>` on the owning scope; check `handle.IsValid()` before calling `Addressables.Release(handle)` on `OnDestroy`/feature exit.
+- **Cancellation & Failure Safety:** Check `handle.Status == AsyncOperationStatus.Succeeded` before accessing `handle.Result`. If the owner was destroyed mid-load, immediately release the completed handle instead of assigning it!
+- **Group & Bundle Granularity:** Avoid putting every tiny sprite in its own bundle or dumping unrelated features into one giant bundle; inspect Addressables Analyze before changing group schemas.
+- **No `Resources/` Duplication:** Never keep an asset referenced both in `Resources/` and an Addressables group (duplicates asset bytes in the build!).
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Leaks handle if GameObject destroyed mid-load and never checks Status
+async UniTask LoadIconAsync(string key) {
+    var sprite = await Addressables.LoadAssetAsync<Sprite>(key).ToUniTask();
+    _image.sprite = sprite; // handle lost forever + MissingReferenceException if destroyed
+}
 
-## Domain Model
-
-Address/Label -> Handle -> Owner -> Consumer -> Release -> Analyze/Build.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Handle owner explicit.
-- Project owns groups/profiles.
-- Remote content handles progress/failure.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Inspect project settings/assets before mutation.
-- Keep authoring asset, runtime owner, and platform budget separate.
-
-## Anti-patterns
-
-- Immediate release before consumer done.
-- Hot-loop load/release.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Store handle, guard destroy/cancel, release cleanly on failure or owner destroy
+private AsyncOperationHandle<Sprite> _handle;
+public async UniTask LoadIconAsync(string key, CancellationToken ct) {
+    var h = Addressables.LoadAssetAsync<Sprite>(key);
+    await h.ToUniTask(cancellationToken: ct);
+    if (ct.IsCancellationRequested || this == null || h.Status != AsyncOperationStatus.Succeeded) {
+        if (h.IsValid()) Addressables.Release(h);
+        return;
+    }
+    if (_handle.IsValid()) Addressables.Release(_handle);
+    _handle = h;
+    _image.sprite = h.Result;
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Allowed Claims
-
-Only claim installed package, Unity, platform, or Dreamy behavior after inspecting manifests, project files, compatibility data, or harness evidence.
+- Verify every `LoadAssetAsync` / `InstantiateAsync` has a matching release path (including cancel/error branches).
+- Report Addressables content build/Editor checks honestly as degraded when Unity Editor is unavailable.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- `dreamy-assets` — preferred wrapper when `com.dreamy.assets` is installed.
+- `thirdparty-addressables` — package-level Addressables compatibility notes.

@@ -212,3 +212,65 @@ test("brand migration upgrades legacy DREAMY-CODEX markers to neutral DREAMY-TOO
   assert.equal(uninstall.status, "ok");
   assert.equal(fs.readFileSync(path.join(target, "AGENTS.md"), "utf8"), userText);
 });
+
+test("E2E acceptance: Claude-only doctor resolution + all-runtime hooks + portable bundled CLI index/remember/lint + partial uninstall", (t) => {
+  // 1. Claude-only doctor auto-resolves .claude/agents and .claude/skills without --runtime flag
+  const claudeOnly = makeTempDir(t, "dreamy-e2e-claude-doc-");
+  run(["install", "--target", claudeOnly, "--preset", "dreamy-lean", "--runtime", "claude"]);
+  const cDoc = run(["doctor", "--target", claudeOnly]);
+  assert.deepEqual(cDoc.runtimes, ["claude"]);
+  assert.equal(cDoc.checks.find((c) => c.id === "project-agents").severity, "INFO");
+  assert.equal(cDoc.checks.find((c) => c.id === "project-skills").severity, "INFO");
+  assert.equal(cDoc.checks.find((c) => c.id === "managed-block").severity, "INFO");
+
+  // 2. All-runtime install with hooks + Unity project + bundled portable CLI execution
+  const proj = makeTempDir(t, "dreamy-e2e-all-");
+  fs.mkdirSync(path.join(proj, "Packages", "com.dreamy.core", "Runtime"), { recursive: true });
+  fs.mkdirSync(path.join(proj, "ProjectSettings"), { recursive: true });
+  fs.mkdirSync(path.join(proj, "Assets", "_Project"), { recursive: true });
+  fs.writeFileSync(path.join(proj, "Packages", "manifest.json"), '{"dependencies":{"com.dreamy.core":"1.2.0"}}');
+  fs.writeFileSync(path.join(proj, "Packages", "packages-lock.json"), '{"dependencies":{"com.dreamy.core":{"version":"1.2.0"}}}');
+  fs.writeFileSync(path.join(proj, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.0.23f1\n");
+  fs.writeFileSync(path.join(proj, "Packages", "com.dreamy.core", "package.json"), '{"name":"com.dreamy.core","version":"1.2.0"}');
+  fs.writeFileSync(path.join(proj, "Packages", "com.dreamy.core", "Runtime", "ServiceLocator.cs"), "public static class ServiceLocator { public static T Get<T>() => default; }\n");
+  fs.writeFileSync(path.join(proj, "Assets", "_Project.meta"), "fileFormatVersion: 2\nguid: 11111111111111111111111111111111\nfolderAsset: yes\n");
+  fs.writeFileSync(path.join(proj, "Assets", "_Project", "GameInstaller.cs"), "public sealed class GameInstaller {}\n");
+  fs.writeFileSync(path.join(proj, "Assets", "_Project", "GameInstaller.cs.meta"), "fileFormatVersion: 2\nguid: 22222222222222222222222222222222\n");
+
+  const inst = run(["install", "--target", proj, "--preset", "dreamy-lean", "--runtime", "all", "--hooks", "minimal"]);
+  assert.equal(inst.status, "ok");
+  assert.ok(fs.existsSync(path.join(proj, ".codex", "hooks.json")));
+  assert.ok(fs.existsSync(path.join(proj, ".claude", "settings.json")));
+  assert.ok(fs.existsSync(path.join(proj, ".agents", "hooks.json")));
+
+  // Run bundled portable runtime directly (simulating consumer project without source checkout)
+  const portableEntry = path.join(proj, ".dreamy-codex", "cli-runtime", "src", "project-entry.mjs");
+  const runPortable = (args) =>
+    JSON.parse(execFileSync(process.execPath, [portableEntry, ...args], { cwd: os.tmpdir(), encoding: "utf8" }));
+
+  const indexed = runPortable(["index", "--json"]);
+  assert.equal(indexed.status, "ok");
+  assert.equal(indexed.scannedDreamyPackages, 1);
+
+  const remembered = runPortable(["remember", "--kind", "adr", "--scope", "Assets/_Project", "--summary", "GameInstaller is sole root", "--json"]);
+  assert.equal(remembered.kind, "adr");
+
+  assert.equal(runPortable(["harness", "meta-integrity"]).status, "pass");
+  assert.equal(runPortable(["harness", "architecture-lint"]).status, "pass");
+  assert.equal(runPortable(["harness", "csharp-editor-leak"]).status, "pass");
+
+  // Partial uninstall of codex removes codex hooks/agents, preserves claude & antigravity hooks + shared skills
+  run(["uninstall", "--target", proj, "--runtime", "codex"]);
+  assert.equal(fs.existsSync(path.join(proj, ".codex", "hooks.json")), false);
+  assert.ok(fs.existsSync(path.join(proj, ".claude", "settings.json")));
+  assert.ok(fs.existsSync(path.join(proj, ".agents", "hooks.json")));
+  assert.ok(fs.existsSync(path.join(proj, ".agents", "skills", "dreamy-core", "SKILL.md")));
+
+  // Full uninstall cleans managed hooks/files while preserving .dreamy/ user data
+  run(["uninstall", "--target", proj]);
+  assert.equal(fs.existsSync(path.join(proj, ".claude", "settings.json")), false);
+  assert.equal(fs.existsSync(path.join(proj, ".agents", "hooks.json")), false);
+  assert.ok(fs.existsSync(path.join(proj, ".dreamy", "project-map.md")));
+  assert.ok(fs.existsSync(path.join(proj, ".dreamy", "dreamy-api-surface.md")));
+  assert.ok(fs.existsSync(path.join(proj, ".dreamy", "decisions.jsonl")));
+});

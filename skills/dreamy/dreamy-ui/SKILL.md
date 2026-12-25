@@ -1,105 +1,57 @@
 ---
 name: dreamy-ui
-description: Use Dreamy UI panel, popup, overlay, navigation, back handling, cache, transition, tab, safe-area, and presenter boundaries correctly.
+description: Structure Dreamy UI panels, popups, overlays, PanelManager layers, presenter boundaries, tween/async cleanup and back navigation safely.
 requires.packages: ["com.dreamy.ui"]
 ---
 
-# Dreamy Ui
+# Dreamy UI
 
-## Purpose
+## Scope
 
-Keep views focused on render/intent while presenters/services own business decisions, persistence, SDK, and navigation policy.
+Use when creating, wiring, or fixing `UIPanel`, `PanelManager`, `UILayerRoot`, popups, overlays, tabs, or presenters in projects with `com.dreamy.ui`.
+**Hard gate:** Keep views purely render + user intent; never mutate economy, `Datasave`, SDKs, or parse `DataConfig` directly inside a `UIPanel` or button script. Check `Packages/manifest.json` for `com.unity.textmeshpro` (known `com.dreamy.ui` manifest drift).
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Strict MVP Boundary:** `UIPanel`/View renders bound view-model state and raises events/callbacks (`OnBuyClicked`). Presenter/Service owns validation, `DataConfig` reads, `Datasave` transactions, and navigation policy.
+- **Symmetric Panel Lifecycle:** Every listener, `MyEventBus<T>` subscription, `UniTask` CTS, and DOTween sequence started on `Show`/open MUST be unsubscribed, cancelled, and killed on `Hide`/close/destroy so repeated open/close never stacks callbacks or tweens.
+- **Prefabs Over Runtime Construction:** Modify existing serialized panels/prefabs preserving `.meta` GUIDs and nested overrides. Use `unity-ui-responsive` for SafeArea/layout fixes (full-bleed backgrounds stay outside SafeArea) and `unity-ui-reskin` for visual restyling.
+- **Tab & Navigation Ownership:** Tab selection is transient UI state unless explicitly persisted. Back-button routing belongs at `PanelManager`/root presenter level, not inside individual popups.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Panel owns persistence, leaks listener & stacks tweens on reopen
+void OnShow() {
+    buyButton.onClick.AddListener(() => { SaveManager.Coins -= 100; }); // duplicates on reopen + UI mutates save
+    transform.DOScale(1f, 0.2f);
+}
 
-## Domain Model
+// RIGHT: Symmetric bind/unbind + CTS/tween cleanup; intent delegated to Presenter
+private CancellationTokenSource _showCts;
+private Tween _showTween;
+public event Action OnBuyRequested;
 
-Screen/popup/overlay -> panel lifecycle -> bind state -> render -> collect intent -> presenter/service -> cleanup/cache/back.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- View renders state and sends intent.
-- Presenter/controller/service owns economy, save, SDK, config parsing, and navigation policy.
-- Panel reopen requires subscription, async, and tween cleanup.
-- Tab state is runtime UI state unless explicitly persisted.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Modify suitable imported sample panels/scripts/prefabs directly, preserving GUIDs and recording local patches. Prefer serialized static UI over runtime constructors and avoid adapter chains around an already suitable panel. Dynamic lists instantiate authored prefab items.
-- Follow the template's coding style, MVP and root-owned DI. Views render state/emit intent; use generic class names unless an actual ambiguity needs qualification. For mobile layout, sprite modes, extracted fonts/presets and baseline-first image comparison, use `unity-ui-reskin` when available.
-- Bind/unbind symmetrically.
-- Back handling lives at UI manager/root/presenter level.
-- For prefab presentation changes, use `unity-ui-responsive` for responsive repairs, affected consumers and SafeArea ownership (background outside the inset subtree); retain lifecycle/presenter ownership here.
-
-## Anti-patterns
-
-- ShopPanel edits coins.
-- RewardButton writes save JSON.
-- Panel parses shop catalog directly.
-- Stacked tweens after repeated Show calls.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+protected void OnPanelShow() {
+    _showCts?.Cancel(); _showCts?.Dispose(); _showCts = new CancellationTokenSource();
+    _showTween?.Kill();
+    buyButton.onClick.RemoveAllListeners();
+    buyButton.onClick.AddListener(() => OnBuyRequested?.Invoke());
+    _showTween = transform.DOScale(1f, 0.2f).SetLink(gameObject);
+}
+protected void OnPanelHide() {
+    _showCts?.Cancel(); _showCts?.Dispose(); _showCts = null;
+    _showTween?.Kill(); _showTween = null;
+    buyButton.onClick.RemoveAllListeners();
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Inspect Dreamy package compatibility before using package APIs.
-- Keep observed facts, intended contracts, and unresolved hypotheses separate.
-- Route project-specific glue to project code and reusable capability to package/shared ownership only when dependency direction is clean.
-
-## Allowed Claims
-
-Dreamy package APIs are allowed only when backed by `compatibility/dreamy-packages.json` and not listed as drift or unsupported.
+- Test open → close → reopen (and destroy mid-async/mid-tween) for zero duplicate clicks or stale UI mutations.
+- Run `dreamy-kit harness asmdef`, `meta-integrity`, `architecture-lint`, and compile/tests (or report degraded reason).
 
 ## References
 
-- For screenshot-driven panel reskins or font/outline replacement, use `unity-ui-reskin` when installed; retain Dreamy lifecycle, presenter and navigation ownership here.
-
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Read `references/panel-lifecycle.md` when the task touches this skill's deeper panel lifecycle behavior.
-- Read `references/presenter-boundary.md` when the task touches this skill's deeper presenter boundary behavior.
+- `references/api-contract.md` — `com.dreamy.ui` v0.1.1 commit & known TMP drift.
+- `references/panel-lifecycle.md`, `references/presenter-boundary.md` — cleanup & MVP boundary checklists.

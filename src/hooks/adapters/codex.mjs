@@ -106,10 +106,20 @@ export function encode(action) {
   return null;
 }
 
+const CODEX_EVENTS = new Set([
+  "SessionStart",
+  "PreToolUse",
+  "PostToolUse",
+  "PreCompact",
+  "Interrupt",
+  "Stop",
+]);
+
 export function buildConfigEntries({ profile, disabled, profiles, command }) {
   const entries = {};
   if (profile === "off") return entries;
   for (const [event, ids] of Object.entries(events)) {
+    if (!CODEX_EVENTS.has(event)) continue;
     if (!ids.some((id) => profiles[profile].includes(id) && !disabled.includes(id))) continue;
     const group = {
       hooks: [

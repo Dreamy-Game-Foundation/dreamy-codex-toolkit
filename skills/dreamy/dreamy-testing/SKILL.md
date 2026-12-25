@@ -1,97 +1,44 @@
 ---
 name: dreamy-testing
-description: Use Dreamy testing strategy for pure C#, EditMode, PlayMode, package, harness, fixture, migration, and evidence selection.
+description: Select the fastest deterministic Unity test layer (pure C#, EditMode, PlayMode, fixtures, migrations) and report real execution evidence honestly.
 ---
 
 # Dreamy Testing
 
-## Purpose
+## Scope
 
-Choose the lowest validation layer that proves behavior without overclaiming Unity/editor/device gates.
+Use when planning, authoring, or reviewing tests for Dreamy Unity features, packages, save migrations, lifecycle cleanup, or verification harness receipts.
+**Hard gate:** Always choose the **lowest, fastest test layer** that actually proves the risk (Pure C# / EditMode before PlayMode before device). Never report a static check or empty/skipped test run as proof of runtime behavior.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Test Pyramid for Unity/Dreamy:**
+  1. **Pure C# / EditMode (Default — milliseconds):** Domain services (`UpgradeService`, `ShopService`), `DataConfig` parsing, `Datasave` schema migrations & corrupt backup recovery, `StateMachine` guards, event unsubscribe symmetry.
+  2. **PlayMode (When Unity lifecycle matters):** `UIPanel` reopen/tween/CTS cleanup, Addressables load/cancel/unload, physics/colliders, pool despawn safety.
+  3. **Static Harness (`dreamy-kit harness` — <1s, no Unity needed):** `asmdef`, `meta-integrity`, `serialized-diff`, `csharp-editor-leak`, `architecture-lint`.
+- **Design for Testability:** Keep domain logic in pure C# classes with constructor-injected interfaces (`IClock`, `ISaveStore`) so tests run deterministically without `Time.time`, `PlayerPrefs`, or scenes.
+- **Test the Real Failure Modes:** Prioritize duplicate subscription/reopen, mid-async cancellation/destroy, double-purchase/idempotency, and v1→v2 save migration fixtures.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Coupling business math to MonoBehaviour + DateTime.Now (forces slow PlayMode + flaky tests)
+public class DailyReward : MonoBehaviour { public bool CanClaim() => DateTime.UtcNow.Day != lastDay; }
 
-## Domain Model
-
-Risk -> test ladder -> fixture -> command/evidence -> coverage gap.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Pure logic uses unit tests.
-- MonoBehaviour lifecycle uses PlayMode.
-- Serialization/prefab uses EditMode or fixture validation.
-- Package API uses package/consumer test assembly.
-- Build/platform uses build or degraded evidence.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Cover happy path, boundary, invalid state, duplicate call, re-entry, cancellation, load/save, migration.
-
-## Anti-patterns
-
-- Mark done without compile/console/test reason.
-- Use broad PlayMode when pure unit fixture suffices.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Pure C# service with injected clock interface -> deterministic EditMode test in <1ms
+public sealed class DailyRewardService {
+    private readonly IUtcClock _clock;
+    public DailyRewardService(IUtcClock clock) => _clock = clock;
+    public bool CanClaim(DateTime lastClaimUtc) => _clock.UtcNow.Date > lastClaimUtc.Date;
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Inspect Dreamy package compatibility before using package APIs.
-- Keep observed facts, intended contracts, and unresolved hypotheses separate.
-- Route project-specific glue to project code and reusable capability to package/shared ownership only when dependency direction is clean.
-
-## Allowed Claims
-
-Dreamy package APIs are allowed only when backed by `compatibility/dreamy-packages.json` and not listed as drift or unsupported.
+- Ensure every NUnit test suite executes ≥1 real passing test (empty/all-skipped runs fail harness verification).
+- Record exact degraded reason when Unity Editor/license is unavailable; never fabricate test passes.
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Use `references/failure-signatures.md` when selecting regression proofs for lifecycle, async, pooling, or duplicate-event bugs.
-- Use nearby project code and rule files as the reference source; add a skill-local reference only when repeated gotchas need more depth.
+- `references/failure-signatures.md` — common failure signatures and test-layer mapping.
+- `unity-testing` — Unity Test Framework & NUnit XML details.

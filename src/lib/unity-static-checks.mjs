@@ -358,6 +358,115 @@ export function checkCsharpEditorLeak(projectRoot, asmdefRecords = []) {
   };
 }
 
+const LEAF_CLASS_PATTERN = /(?:Projectile|Bullet|Missile|ItemView|SlotView|CellView|Vfx|Particle|DamagePopup|FloatingText)/i;
+const SAFE_ASYNC_VOID_CALLBACK = /\basync\s+void\s+(?:On[A-Z][A-Za-z0-9_]*|Handle[A-Z][A-Za-z0-9_]*|Start|Awake)\s*\(/;
+
+function findMethodBlocks(code, methodNames) {
+  const blocks = [];
+  const pattern = new RegExp(`\\b(?:${methodNames.join("|")})\\s*\\([^)]*\\)\\s*\\{`, "g");
+  for (const match of code.matchAll(pattern)) {
+    const startIdx = match.index + match[0].length - 1;
+    let depth = 0;
+    let endIdx = startIdx;
+    for (let i = startIdx; i < code.length; i += 1) {
+      if (code[i] === "{") depth += 1;
+      else if (code[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          endIdx = i;
+          break;
+        }
+      }
+    }
+    const startLine = code.slice(0, match.index).split(/\r?\n/).length;
+    blocks.push({ startLine, body: code.slice(startIdx, endIdx + 1) });
+  }
+  return blocks;
+}
+
+/**
+ * Static Senior Unity & Dreamy Architecture linter (<0.5s, 0 Unity license, 0 LLM calls).
+ * Errors: ServiceLocator.Get in Update/FixedUpdate/LateUpdate, ServiceLocator.Get in leaf classes,
+ *         async void outside event callbacks.
+ * Warnings: deprecated Unity 6 FindObjectOfType(s), GetComponent/Camera.main in hot loops,
+ *           AudioSource.PlayClipAtPoint allocations.
+ */
+export function checkArchitectureLint(projectRoot, asmdefRecords = []) {
+  const assetsRoot = path.join(projectRoot, "Assets");
+  if (!fs.existsSync(assetsRoot) || !fs.statSync(assetsRoot).isDirectory()) {
+    return {
+      status: "degraded",
+      degradedReason: "Assets/ directory not found; architecture-lint requires a Unity project",
+      scannedFiles: 0,
+      errors: [],
+      warnings: [],
+      diagnostics: ["Assets/ directory not found"],
+    };
+  }
+
+  const errors = [];
+  const warnings = [];
+  let scannedFiles = 0;
+
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (isUnityIgnoredEntry(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith(".cs")) {
+        const r = rel(projectRoot, full);
+        const kind = classifyAssemblyForCs(r, asmdefRecords);
+        if (kind !== "runtime") continue;
+        scannedFiles += 1;
+
+        const cleaned = stripCommentsPreserveLines(fs.readFileSync(full, "utf8"));
+        const lines = cleaned.split(/\r?\n/);
+        const isLeafFile = LEAF_CLASS_PATTERN.test(path.basename(r, ".cs"));
+
+        for (let i = 0; i < lines.length; i += 1) {
+          const line = lines[i];
+          const lineNo = i + 1;
+          if (isLeafFile && /\bServiceLocator\.(?:Get|Resolve)\s*[<(]/.test(line)) {
+            errors.push(`${r}:${lineNo}: ServiceLocator lookup inside leaf class (${path.basename(r)}); inject dependency explicitly from owner`);
+          }
+          if (/\basync\s+void\s+[A-Za-z_][A-Za-z0-9_]*\s*\(/.test(line) && !SAFE_ASYNC_VOID_CALLBACK.test(line)) {
+            errors.push(`${r}:${lineNo}: async void method outside event callback; return UniTask/Awaitable/Task with CancellationToken`);
+          }
+          if (/\bFindObjects?OfType\s*[<(]/.test(line)) {
+            warnings.push(`${r}:${lineNo}: deprecated Unity 6 API FindObject(s)OfType; prefer explicit DI or FindFirstObjectByType`);
+          }
+          if (/\bAudioSource\.PlayClipAtPoint\s*\(/.test(line)) {
+            warnings.push(`${r}:${lineNo}: AudioSource.PlayClipAtPoint allocates a temporary GameObject; prefer pooled audio service`);
+          }
+        }
+
+        for (const block of findMethodBlocks(cleaned, ["Update", "FixedUpdate", "LateUpdate"])) {
+          if (/\bServiceLocator\.(?:Get|Resolve)\s*[<(]/.test(block.body)) {
+            errors.push(`${r}:${block.startLine}: ServiceLocator lookup inside per-frame Update/FixedUpdate/LateUpdate loop`);
+          }
+          if (/\b(?:GetComponent|GetComponentsInChildren)\s*[<(]|\bCamera\.main\b/.test(block.body)) {
+            warnings.push(`${r}:${block.startLine}: GetComponent/Camera.main inside per-frame loop; cache reference in Awake/Bind`);
+          }
+        }
+      }
+    }
+  }
+
+  walk(assetsRoot);
+
+  return {
+    status: errors.length ? "fail" : "pass",
+    scannedFiles,
+    errors: errors.slice(0, 30),
+    warnings: warnings.slice(0, 30),
+    diagnostics: errors.length
+      ? errors.slice(0, 30)
+      : warnings.length
+        ? [`Scanned ${scannedFiles} runtime .cs files: 0 architecture errors, ${warnings.length} senior Unity warnings`]
+        : [`Scanned ${scannedFiles} runtime .cs files: 0 architecture errors, 0 warnings`],
+  };
+}
+
 export function defaultUnityEditorLogPath() {
   if (process.env.DREAMY_UNITY_EDITOR_LOG) {
     return path.resolve(process.env.DREAMY_UNITY_EDITOR_LOG);

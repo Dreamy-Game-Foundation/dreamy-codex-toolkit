@@ -27,4 +27,4 @@ After C# edits, refresh/compile and inspect Console; run focused tests when beha
 
 ## References
 
-Read `references/unity-implementation-invariants.md` before implementing MonoBehaviour, serialization, async, event, pooling or UI lifecycle changes. Use project instructions/rules when present and the installed compatibility context before Dreamy API claims.
+Read `references/unity-implementation-invariants.md` before implementing MonoBehaviour, serialization, async, event, pooling or UI lifecycle changes, and `references/unity6-senior-idioms.md` for Unity 6 API shifts (`linearVelocity`, `FindFirstObjectByType`, `UniTask` vs `Awaitable`), Domain Reload safety, and zero-GC hot-path rules. Use project instructions/rules when present and the installed compatibility context before Dreamy API claims.

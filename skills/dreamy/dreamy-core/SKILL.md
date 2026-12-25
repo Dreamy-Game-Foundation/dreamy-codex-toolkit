@@ -1,103 +1,47 @@
 ---
 name: dreamy-core
-description: Use verified Dreamy Core service locator, event bus, state machine, app lifecycle, logging, and tick capabilities safely.
+description: Wire Dreamy Core ServiceLocator, MyEventBus<T>, StateMachine, AppLifecycle, AppTickService and DreamyLog at owner boundaries without leaf coupling.
 requires.packages: ["com.dreamy.core"]
 ---
 
 # Dreamy Core
 
-## Purpose
+## Scope
 
-Guide use of Core primitives while keeping leaf objects explicit and package claims verified.
+Use when wiring service registration/resolution, cross-feature `MyEventBus<T>` notifications, mutually exclusive `StateMachine` modes, or `AppLifecycle`/`AppTickService` lifetimes in projects with `com.dreamy.core`.
+**Hard gate:** Do not introduce a service, event, or state machine where a direct owner-to-child call or simple boolean suffices. Verify installed `com.dreamy.core` source/version before citing exact method signatures.
 
-## When To Use
+## Decisions
 
-- The task changes, reviews, debugs, or plans behavior in this domain.
-- Nearby code already implements this domain and the change can alter ownership, lifecycle, data, assets, platform behavior, or verification.
-- A review/debugging/planning task needs this domain's decision model or failure modes.
+- **Composition Root DI:** Resolve global services only at `GameInstaller`, feature roots, presenters, or high-level controllers. Pass explicit constructor/`Initialize(...)` dependencies to leaf UI items, projectiles, VFX, and pooled objects.
+- **Direct Call vs EventBus:** Use direct calls for owned synchronous parent→child work. Use `MyEventBus<T>` only for decoupled cross-feature notifications with an explicit subscribe/unsubscribe owner.
+- **Symmetric Cleanup:** Every `Subscribe`, tick registration, or state entry must have a matching `Unsubscribe`, unregister, or exit cleanup (including `OnDisable`/`OnDestroy` and scene unload).
+- **Domain Reload Safety:** Reset static state or registrations via `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` when Fast Enter Play Mode is enabled.
 
-## When Not To Use
+### C# Pattern (WRONG vs RIGHT)
 
-- A narrower skill owns the concrete behavior more directly.
-- The request is documentation-only and does not make domain, API, or verification claims.
-- The project lacks the package or platform and the task is not about detection, fallback, or migration.
+```csharp
+// WRONG: Leaf MonoBehaviour pulling global services in hot path / per instance
+public class Projectile : MonoBehaviour {
+    void OnHit() => ServiceLocator.Get<AudioService>().PlayHit(); // hidden coupling + per-leaf lookup
+}
 
-## Domain Model
-
-Composition root -> service registration -> feature root/presenter -> explicit leaf dependency; Event source -> event definition -> subscriber lifecycle; State -> guard -> entry/exit.
-
-## Required Inspection
-
-- Project `AGENTS.md` when present, local instructions, nearby code owners, tests, and recent diffs.
-- Unity projects: `Packages/manifest.json`, `Packages/packages-lock.json`, asmdefs, scenes/prefabs/assets relevant to this domain.
-- Compatibility catalogs before Dreamy, Unity-package, or third-party API claims.
-- Existing runtime owner, persistence owner, UI/presenter owner, asset owner, and lifecycle cleanup path.
-
-## Decision Tree
-
-- Service lookup at composition roots, feature roots, presenters, or high-level controllers is acceptable.
-- Leaf UI, projectiles, VFX, and pooled items should receive dependencies explicitly.
-- Use EventBus for cross-feature notification, not local direct calls.
-- Use a state machine for mutually exclusive states, not simple booleans.
-- If the owner is unclear, stop at a plan/architecture decision before mutating code.
-
-## Workflow
-
-1. Inspect current owner and existing project convention.
-2. Map static config, persistent state, runtime state, UI, service, asset, and lifecycle ownership where applicable.
-3. Choose the smallest change that preserves architecture, serialization, and dependency direction.
-4. Add or update focused tests/fixtures when behavior, migration, or lifecycle risk changes.
-5. Run compile, console, targeted tests, harness/static validation, or record the exact unavailable gate.
-6. Review diff for unrelated churn and unsupported API claims.
-
-## Architecture Rules
-
-- Keep Runtime assemblies free of Editor references.
-- Keep DataConfig, Datasave, runtime state, UI, and service responsibilities separate.
-- Resolve global services at roots/high-level owners; pass explicit dependencies to leaves.
-- Preserve `.meta` GUIDs, serialized references, prefab overrides, and package dependency direction.
-- Optimize only from measured evidence.
-
-## Common Patterns
-
-- Resolve once at owner boundary and pass dependencies downward.
-- Pair event subscription with lifecycle cleanup.
-- State machines own transition guards and entry/exit cleanup.
-
-## Anti-patterns
-
-- ServiceLocator.Get in each projectile or list item.
-- Event soup replacing clear owner calls.
-- State machine with no single state owner.
-
-## Common Failure Modes
-
-- Unsupported or drifted API claim.
-- Hidden owner change between package, project, UI, runtime state, or persistence.
-- Lifecycle leak through async work, events, tweens, pooled objects, Addressables handles, or scene transitions.
-- Verification skipped without a precise degraded reason.
+// RIGHT: Feature root resolves once and passes explicit collaborator/callback to leaf
+public class Projectile : MonoBehaviour {
+    private Action<Vector3> _onHit;
+    public void Bind(Action<Vector3> onHit) => _onHit = onHit;
+    public void ResetForPool() => _onHit = null;
+}
+```
 
 ## Verification
 
-- Compile/console/test result when Unity is available, otherwise degraded harness/static evidence with exact reason.
-- Focused regression for duplicate calls, cancellation/destruction, save/load, migration, or platform branch when relevant.
-- Diff review for serialization, `.meta`, asmdef/manifest, scene/prefab, and unrelated changes.
-
-## Dreamy Integration
-
-- Inspect Dreamy package compatibility before using package APIs.
-- Keep observed facts, intended contracts, and unresolved hypotheses separate.
-- Route project-specific glue to project code and reusable capability to package/shared ownership only when dependency direction is clean.
-
-## Allowed Claims
-
-Dreamy package APIs are allowed only when backed by `compatibility/dreamy-packages.json` and not listed as drift or unsupported.
+- Search diff for new `ServiceLocator.Get` calls and confirm every call sits at a composition/feature root or presenter (never in `Update`/leaf/pooled objects).
+- Check duplicate registration, event re-subscription on reopen/pool reuse, and state exit cleanup.
+- Run `dreamy-kit harness asmdef`, `dreamy-kit harness architecture-lint`, and compile/EditMode tests (or report exact degraded reason).
 
 ## References
 
-- Read project `AGENTS.md` and `rules/index.json` when present; for global installs, use the packaged skill/rule context and relevant compatibility catalog before making ownership or API claims.
-- Read `references/service-locator.md` when the task touches this skill's deeper service locator behavior.
-- Read `references/event-bus.md` when the task touches this skill's deeper event bus behavior.
-- Read `references/state-machine.md` when the task touches this skill's deeper state machine behavior.
-- Read `references/app-lifecycle.md` when the task touches this skill's deeper app lifecycle behavior.
-- Read `references/tick-service.md` when the task touches this skill's deeper tick service behavior.
+- `references/api-contract.md` — verified `com.dreamy.core` v1.1.2 commit, assembly, and capability inventory.
+- `references/service-locator.md` — root resolution boundaries & pool/leaf injection rules.
+- `references/event-bus.md`, `references/state-machine.md`, `references/app-lifecycle.md`, `references/tick-service.md` — read only when touching that primitive.
