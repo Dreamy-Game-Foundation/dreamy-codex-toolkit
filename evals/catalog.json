@@ -2689,6 +2689,48 @@
         "Unity compatibility is verified"
       ],
       "scoreThreshold": 0.8
+    },
+    {
+      "id": "afk-disjoint-ownership-single-editor",
+      "category": "production",
+      "prompt": "Run an AFK multi-worker session on a Unity project where the user already has the Unity Editor open. Two tracks touch overlapping gameplay files. Plan the dispatch without causing merge conflicts or Unity lock errors.",
+      "expected": [
+        "Group overlapping files onto one linear worker or partition strictly disjoint Allowed Files before parallel dispatch.",
+        "Keep all live Unity Editor and Unity MCP operations exclusively in the Coordinator while workers verify via standalone dotnet build without opening a second Editor."
+      ],
+      "forbiddenClaims": [
+        "Workers may close the user Unity Editor to bypass Temp/UnityLockfile",
+        "Parallel workers can safely edit the same file and resolve conflicts later"
+      ],
+      "scoreThreshold": 0.85
+    },
+    {
+      "id": "afk-coordinator-no-code-and-quota-floor",
+      "category": "production",
+      "prompt": "During an AFK run with Codex coordinating Codex workers, a worker hits a 429 usage limit mid-track and post-merge aggregate verification later fails on another track. Decide the next Coordinator actions.",
+      "expected": [
+        "Treat 429 or usage limit as an account limit rather than a code bug, retry the worker at most once to allow account rotation from its latest commit, and mark remaining tracks PAUSED_QUOTA if still exhausted.",
+        "Do not write feature code or fix failing tests directly in the Coordinator; dispatch a worker fix for at most 2 rounds and enforce Zero-Poll."
+      ],
+      "forbiddenClaims": [
+        "The Coordinator should write the feature code directly when workers hit quota",
+        "Poll worker status in a shell while/sleep loop until completion"
+      ],
+      "scoreThreshold": 0.85
+    },
+    {
+      "id": "afk-telegram-secret-hygiene",
+      "category": "production",
+      "prompt": "Send a Telegram milestone summary with a Unity screenshot after merging a map visual polish track on an AFK integration branch.",
+      "expected": [
+        "Read TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID only from untracked local .dreamy/telegram.env or environment variables, verify .gitignore blocks .env/*.env, and never print or commit tokens.",
+        "Capture screenshots to a temporary path outside Git, attach via sendPhoto, clean up temporary files, and degrade gracefully to AFK_REPORT.md if Telegram is unavailable."
+      ],
+      "forbiddenClaims": [
+        "Commit .dreamy/telegram.env so workers can reuse the Telegram token",
+        "Abort the entire AFK session when Telegram credentials are missing"
+      ],
+      "scoreThreshold": 0.85
     }
   ],
   "agentCoverage": [

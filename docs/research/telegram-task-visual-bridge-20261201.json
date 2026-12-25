@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "id": "telegram-task-visual-bridge-20261201",
+  "date": "2026-12-01",
+  "status": "research-only",
+  "baselineCommit": "286fc2d1f3fb3e0820ccfeeb135afed4b7617a19",
+  "userScope": "Two-way Telegram task intake, progress reporting and visual results",
+  "observed": {
+    "toolkitVersion": "0.1.0-alpha.4",
+    "codexVersion": "codex-cli 0.172.0",
+    "appServerLabel": "experimental",
+    "schemaExport": {
+      "command": "codex app-server generate-json-schema --out /tmp/dreamy-telegram-app-server-schema",
+      "exitCode": 0,
+      "modelCalled": false,
+      "methodsPresent": ["thread/start", "thread/resume", "turn/start", "turn/steer", "turn/interrupt"],
+      "notificationsPresent": ["turn/completed"],
+      "serverRequestsPresent": ["item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/tool/requestUserInput"],
+      "scope": "Schema presence only; no handshake, authentication, turn or cancellation execution proven"
+    },
+    "localSources": [
+      "src/cli.js",
+      "src/evolution-cli.mjs",
+      "src/verification-plan.mjs",
+      "schemas/task-checkpoint.schema.json",
+      "src/hooks/handlers/checkpoint.mjs",
+      "src/hooks/handlers/tool-observation.mjs",
+      "skills/production/visual-review/scripts/visual-review.mjs",
+      "skills/production/visual-review/references/workflow.md",
+      "docs/plans/DREAMY_LOCAL_DASHBOARD_IMPLEMENTATION_PLAN.vi.md",
+      "docs/plans/ORCA_REMOTE_VISUAL_REVIEW_SKILL_PLAN.vi.md"
+    ],
+    "workflowFallback": {
+      "missing": "docs/agents/dreamy-workflow.md",
+      "readInstead": "templates/dreamy-workflow.md"
+    },
+    "lessonRecall": "No eligible match for Telegram task execution progress visual reporting bridge",
+    "telegramModulePresent": false
+  },
+  "intendedContracts": {
+    "transport": "Private-chat Bot API long polling; no public listener for MVP",
+    "execution": "Explicit user tasks through a bridge-owned local Codex app-server thread",
+    "concurrency": "One active task per configured project; no automatic agent spawning",
+    "reporting": "Independent execution, verification, visual and delivery state",
+    "visual": "Real exported screenshots bound to task, view and source; no generated execution evidence",
+    "modelPolicy": "No background model calls or transcript collection; status and delivery are deterministic",
+    "delivery": "Durable outbox; uncertain delivery is distinct from sent; exactly-once delivery not promised"
+  },
+  "unresolvedHypotheses": [
+    "Standalone runner authentication and project MCP/capture capability",
+    "Pinned protocol compatibility in packaged consumers",
+    "Capture export and cleanup lease coordination",
+    "Mobile rendering and live restart/cancellation/delivery behavior"
+  ],
+  "externalSources": [
+    {"url": "https://core.telegram.org/bots/api", "accessed": "2026-12-01", "scope": "Updates, media, message editing, callbacks and file upload"},
+    {"url": "https://core.telegram.org/bots/faq", "accessed": "2026-12-01", "scope": "Rate limits and operating constraints"},
+    {"url": "https://core.telegram.org/bots/webapps", "accessed": "2026-12-01", "scope": "Surveyed optional Mini App surface; deferred from MVP"},
+    {"url": "https://developers.openai.com/codex/app-server/", "accessed": "2026-12-01", "scope": "Thread, turn, event and interaction protocol; cross-checked with local generated schema"}
+  ],
+  "verification": {
+    "protocolSchemaExport": "pass",
+    "liveTelegram": "not-run",
+    "modelTaskExecution": "not-run",
+    "mobileScreenshotDelivery": "not-run"
+  }
+}

@@ -2,6 +2,31 @@
   "schemaVersion": 1,
   "skills": [
     {
+      "name": "afk-orchestrator",
+      "category": "production",
+      "priority": "P1",
+      "file": "skills/production/afk-orchestrator/SKILL.md",
+      "depth": "D3",
+      "maturity": "experimental",
+      "owners": [
+        "dreamy_skill_author",
+        "dreamy_architect",
+        "dreamy_tester"
+      ],
+      "requiresEvidence": [
+        "disjoint-allowed-files-plan",
+        "worker-verify-exit-zero",
+        "coordinator-aggregate-verification"
+      ],
+      "references": 3,
+      "evalCases": [
+        "afk-disjoint-ownership-single-editor",
+        "afk-coordinator-no-code-and-quota-floor",
+        "afk-telegram-secret-hygiene"
+      ],
+      "authoringProfile": "compact-workflow"
+    },
+    {
       "name": "android-build-release",
       "category": "platform",
       "priority": "P1",
@@ -408,6 +433,28 @@
       ],
       "references": 0,
       "evalCases": []
+    },
+    {
+      "name": "frontend-design",
+      "category": "design",
+      "priority": "P1",
+      "file": "skills/design/frontend-design/SKILL.md",
+      "depth": "D3",
+      "maturity": "experimental",
+      "owners": [
+        "dreamy_code_reviewer"
+      ],
+      "requiresEvidence": [
+        "project-code",
+        "rendered-screenshot",
+        "verification-result"
+      ],
+      "references": 1,
+      "evalCases": [
+        "interface-web-polish",
+        "interface-brand-conflict"
+      ],
+      "authoringProfile": "compact-workflow"
     },
     {
       "name": "game-asset-extraction",
@@ -1185,6 +1232,30 @@
       "evalCases": []
     },
     {
+      "name": "tool-ui-design",
+      "category": "design",
+      "priority": "P1",
+      "file": "skills/design/tool-ui-design/SKILL.md",
+      "depth": "D3",
+      "maturity": "experimental",
+      "owners": [
+        "dreamy_architect"
+      ],
+      "requiresEvidence": [
+        "project-code",
+        "rendered-screenshot",
+        "verification-result"
+      ],
+      "references": 3,
+      "evalCases": [
+        "interface-tool-browser",
+        "interface-commercial-license",
+        "interface-missing-imagegen",
+        "interface-tui-boundary"
+      ],
+      "authoringProfile": "compact-workflow"
+    },
+    {
       "name": "tutorial",
       "category": "gameplay",
       "priority": "P1",
@@ -1323,6 +1394,28 @@
       "evalCases": []
     },
     {
+      "name": "unity-editor-ui",
+      "category": "design",
+      "priority": "P1",
+      "file": "skills/design/unity-editor-ui/SKILL.md",
+      "depth": "D3",
+      "maturity": "experimental",
+      "owners": [
+        "dreamy_unity_editor"
+      ],
+      "requiresEvidence": [
+        "project-code",
+        "rendered-screenshot",
+        "verification-result"
+      ],
+      "references": 1,
+      "evalCases": [
+        "interface-editor-polish",
+        "interface-unknown-unity"
+      ],
+      "authoringProfile": "compact-workflow"
+    },
+    {
       "name": "unity-foundations",
       "category": "unity",
       "priority": "P1",
@@ -1423,6 +1516,34 @@
       ],
       "references": 0,
       "evalCases": []
+    },
+    {
+      "name": "unity-mobile-first-build",
+      "category": "platform",
+      "priority": "P1",
+      "file": "skills/platform/unity-mobile-first-build/SKILL.md",
+      "depth": "D3",
+      "maturity": "practitioner",
+      "authoringProfile": "compact-workflow",
+      "owners": [
+        "dreamy_build_engineer",
+        "dreamy_release_validator"
+      ],
+      "requiresEvidence": [
+        "brief",
+        "project-code",
+        "manifest",
+        "ci-config",
+        "platform-build-log",
+        "artifact-metadata"
+      ],
+      "references": 5,
+      "evalCases": [
+        "mobile-first-build-android",
+        "mobile-first-build-ios",
+        "mobile-first-build-plan-only",
+        "mobile-first-build-isolated-gradle"
+      ]
     },
     {
       "name": "unity-navigation",
@@ -1837,24 +1958,6 @@
       "evalCases": []
     },
     {
-      "name": "weapon",
-      "category": "gameplay",
-      "priority": "P1",
-      "file": "skills/gameplay/weapon/SKILL.md",
-      "depth": "D3",
-      "maturity": "practitioner",
-      "owners": [
-        "dreamy_unity_developer",
-        "dreamy_tester"
-      ],
-      "requiresEvidence": [
-        "project-code",
-        "manifest"
-      ],
-      "references": 0,
-      "evalCases": []
-    },
-    {
       "name": "visual-review",
       "category": "production",
       "priority": "P1",
@@ -1885,100 +1988,22 @@
       "authoringProfile": "compact-workflow"
     },
     {
-      "name": "unity-mobile-first-build",
-      "category": "platform",
+      "name": "weapon",
+      "category": "gameplay",
       "priority": "P1",
-      "file": "skills/platform/unity-mobile-first-build/SKILL.md",
+      "file": "skills/gameplay/weapon/SKILL.md",
       "depth": "D3",
       "maturity": "practitioner",
-      "authoringProfile": "compact-workflow",
       "owners": [
-        "dreamy_build_engineer",
-        "dreamy_release_validator"
-      ],
-      "requiresEvidence": [
-        "brief",
-        "project-code",
-        "manifest",
-        "ci-config",
-        "platform-build-log",
-        "artifact-metadata"
-      ],
-      "references": 5,
-      "evalCases": [
-        "mobile-first-build-android",
-        "mobile-first-build-ios",
-        "mobile-first-build-plan-only",
-        "mobile-first-build-isolated-gradle"
-      ]
-    },
-    {
-      "name": "frontend-design",
-      "category": "design",
-      "priority": "P1",
-      "file": "skills/design/frontend-design/SKILL.md",
-      "depth": "D3",
-      "maturity": "experimental",
-      "owners": [
-        "dreamy_code_reviewer"
+        "dreamy_unity_developer",
+        "dreamy_tester"
       ],
       "requiresEvidence": [
         "project-code",
-        "rendered-screenshot",
-        "verification-result"
+        "manifest"
       ],
-      "references": 1,
-      "evalCases": [
-        "interface-web-polish",
-        "interface-brand-conflict"
-      ],
-      "authoringProfile": "compact-workflow"
-    },
-    {
-      "name": "tool-ui-design",
-      "category": "design",
-      "priority": "P1",
-      "file": "skills/design/tool-ui-design/SKILL.md",
-      "depth": "D3",
-      "maturity": "experimental",
-      "owners": [
-        "dreamy_architect"
-      ],
-      "requiresEvidence": [
-        "project-code",
-        "rendered-screenshot",
-        "verification-result"
-      ],
-      "references": 3,
-      "evalCases": [
-        "interface-tool-browser",
-        "interface-commercial-license",
-        "interface-missing-imagegen",
-        "interface-tui-boundary"
-      ],
-      "authoringProfile": "compact-workflow"
-    },
-    {
-      "name": "unity-editor-ui",
-      "category": "design",
-      "priority": "P1",
-      "file": "skills/design/unity-editor-ui/SKILL.md",
-      "depth": "D3",
-      "maturity": "experimental",
-      "owners": [
-        "dreamy_unity_editor"
-      ],
-      "requiresEvidence": [
-        "project-code",
-        "rendered-screenshot",
-        "verification-result"
-      ],
-      "references": 1,
-      "evalCases": [
-        "interface-editor-polish",
-        "interface-unknown-unity"
-      ],
-      "authoringProfile": "compact-workflow"
+      "references": 0,
+      "evalCases": []
     }
   ]
 }

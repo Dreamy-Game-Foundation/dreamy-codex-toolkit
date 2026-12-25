@@ -9,7 +9,7 @@
 `toolkit.json` serves as the canonical source of truth for versioning, maturity, presets, modules, rules, skills, and harness metadata.
 
 <!-- DREAMY-CATALOG:START -->
-Catalog: **94 skills, 15 agent templates, 50 rules, 10 modules, 10 presets and 207 eval cases**. Counts describe the catalog, not measured model success.
+Catalog: **95 skills, 15 agent templates, 50 rules, 10 modules, 10 presets and 210 eval cases**. Counts describe the catalog, not measured model success.
 <!-- DREAMY-CATALOG:END -->
 
 For responsive uGUI prefab changes, use experimental [`unity-ui-responsive`](skills/unity-ui-responsive/SKILL.md) in `unity-core`; see the [Vietnamese guide and validation limits](docs/unity-ui-responsive.vi.md). SafeArea contains interactive content while full-bleed backgrounds remain outside.
