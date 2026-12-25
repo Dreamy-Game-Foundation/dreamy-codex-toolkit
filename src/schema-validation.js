@@ -12,7 +12,11 @@ export function createSchemaValidator(schemaRoot) {
 }
 
 export function validateWithSchema(ajv, schemaId, value, label) {
-  const validate = ajv.getSchema(schemaId);
+  const normalizedId =
+    typeof schemaId === "string" && schemaId.startsWith("https://dreamy.tools/toolkit/schemas/")
+      ? `https://dreamy.tools/codex/schemas/${schemaId.slice("https://dreamy.tools/toolkit/schemas/".length)}`
+      : schemaId;
+  const validate = ajv.getSchema(normalizedId);
   if (!validate) throw new Error(`Schema is not registered: ${schemaId}`);
   if (validate(value)) return;
   const details = validate.errors.map((error) => `${error.instancePath || "/"} ${error.message}`).join("; ");

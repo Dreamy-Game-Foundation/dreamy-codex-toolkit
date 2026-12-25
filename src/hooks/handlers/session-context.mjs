@@ -1,8 +1,9 @@
 import { checkpointPath, fingerprint } from "../../verification-plan.mjs";
 import { readJson, bounded, sanitize } from "../../lib/local-data.mjs";
-import { contextOutput } from "../codex-adapter.mjs";
+import { actionInjectContext } from "../canonical.mjs";
+
 export function sessionContext({ root, event }) {
-  const cp = readJson(checkpointPath(root, event.session_id));
+  const cp = readJson(checkpointPath(root, event.sessionId));
   if (!cp || cp.status !== "active") return null;
   if (cp.sourceFingerprint !== fingerprint(root, cp.files)) return null;
   const text = bounded(
@@ -10,7 +11,7 @@ export function sessionContext({ root, event }) {
     600,
   );
   return {
-    output: contextOutput("SessionStart", text),
+    action: actionInjectContext("SessionStart", text),
     contextBytes: Buffer.byteLength(text),
     dedupe: `context:${cp.sourceFingerprint}`,
   };

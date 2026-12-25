@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { resolvePolicy, profiles, events } from "./policy.mjs";
-import { decodeEvent } from "./codex-adapter.mjs";
+import { getHookAdapter } from "./adapters/index.mjs";
 import {
   inside,
   dataRoot,
@@ -14,6 +14,7 @@ import { toolObservation } from "./handlers/tool-observation.mjs";
 import { checkpoint } from "./handlers/checkpoint.mjs";
 import { verifyStop } from "./handlers/verify-stop.mjs";
 import { serializedRisk } from "./handlers/serialized-risk.mjs";
+
 const handlers = {
   "session-context": sessionContext,
   "tool-observation": toolObservation,
@@ -21,15 +22,32 @@ const handlers = {
   "verify-stop": verifyStop,
   "serialized-risk": serializedRisk,
 };
+
+function measureOutputContextBytes(output) {
+  if (!output) return 0;
+  if (output.hookSpecificOutput?.additionalContext) {
+    return Buffer.byteLength(output.hookSpecificOutput.additionalContext);
+  }
+  if (Array.isArray(output.injectSteps)) {
+    return output.injectSteps.reduce(
+      (sum, step) => sum + Buffer.byteLength(step?.systemMessage?.systemMessage || ""),
+      0,
+    );
+  }
+  return Buffer.byteLength(output.reason || "");
+}
+
 export function dispatch(
   input,
-  { root, policy: rawPolicy = {}, registry = handlers } = {},
+  { root, policy: rawPolicy = {}, runtime, registry = handlers } = {},
 ) {
   const start = performance.now(),
     policy = resolvePolicy(rawPolicy),
-    event = decodeEvent(input);
+    adapter = getHookAdapter(runtime || policy.runtime, input),
+    event = adapter.decode(input);
   if (!root) throw Error("Resolved workspace root required");
-  const selected = events[event.hook_event_name].filter(
+  const eventHandlers = events[event.kind] || [];
+  const selected = eventHandlers.filter(
     (id) =>
       profiles[policy.profile].includes(id) && !policy.disabled.includes(id),
   );
@@ -37,6 +55,7 @@ export function dispatch(
     return {
       output: null,
       metrics: {
+        runtime: adapter.runtimeName,
         durationMs: performance.now() - start,
         contextBytes: 0,
         handlers: 0,
@@ -44,14 +63,14 @@ export function dispatch(
     };
   const file = inside(
     dataRoot(root),
-    `hook-state/${sessionKey(event.session_id)}.json`,
+    `hook-state/${sessionKey(event.sessionId)}.json`,
   );
   return withLock(`${file}.lock`, () => {
     const state = readJson(file, { seen: {}, contextBytes: 0, epoch: 0 }),
       results = [],
       errors = [],
       diagnostics = [];
-    if (event.hook_event_name === "PreCompact") {
+    if (event.kind === "PreCompact") {
       state.epoch++;
       state.contextBytes = 0;
       state.seen = Object.fromEntries(
@@ -66,33 +85,29 @@ export function dispatch(
       try {
         const r = registry[id]({ root, event, state, policy });
         if (r?.diagnostic) diagnostics.push(r.diagnostic);
-        if (!r?.output) continue;
+        const encoded = r?.action ? adapter.encode(r.action, event.raw) : r?.output;
+        if (!encoded) continue;
         if (r.dedupe && state.seen[r.dedupe]) continue;
         const context = r.contextBytes || 0;
         if (context && state.contextBytes + context > policy.taskContextBytes)
           continue;
-        if (Buffer.byteLength(JSON.stringify(r.output)) > policy.maxOutputBytes)
+        if (Buffer.byteLength(JSON.stringify(encoded)) > policy.maxOutputBytes)
           continue;
-        results.push(r.output);
+        results.push(encoded);
         state.contextBytes += context;
         if (r.dedupe) state.seen[r.dedupe] = true;
       } catch (e) {
         errors.push(`${id}: ${e.code || "handler error"}`);
       }
     }
-    // Current catalog has at most one visible-output handler per event. Never combine incompatible native outputs.
     const output = results[0] || null;
-    if (output || event.hook_event_name === "PreCompact")
-      atomicJson(file, state);
+    if (output || event.kind === "PreCompact") atomicJson(file, state);
     return {
       output,
       metrics: {
+        runtime: adapter.runtimeName,
         durationMs: performance.now() - start,
-        contextBytes: results.length
-          ? results[0].hookSpecificOutput?.additionalContext
-            ? Buffer.byteLength(results[0].hookSpecificOutput.additionalContext)
-            : Buffer.byteLength(results[0].reason || "")
-          : 0,
+        contextBytes: measureOutputContextBytes(output),
         handlers: selected.length,
         errors,
         ...(diagnostics.length ? { diagnostics } : {}),

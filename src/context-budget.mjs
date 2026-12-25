@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { hash } from "./lib/local-data.mjs";
+import { parseFrontmatter } from "./core/frontmatter.mjs";
 export const budgets = {
   bootstrap: 1600,
   session: 600,
@@ -41,8 +42,8 @@ export function contextInventory(
     if (installedRoot ? !fs.existsSync(file) : !selected.has(entry.file))
       continue;
     const text = fs.readFileSync(file, "utf8"),
-      front = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)[1],
-      description = front.match(/^description:\s*(.+)$/m)?.[1] || "";
+      parsed = parseFrontmatter(text),
+      description = typeof parsed?.data?.description === "string" ? parsed.data.description : "";
     skills.push({
       name: entry.name,
       metadataBytes: Buffer.byteLength(entry.name + description),

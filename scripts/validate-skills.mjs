@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parseFrontmatter } from "../src/core/frontmatter.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const required = [
@@ -45,29 +46,25 @@ for (const file of files) {
     if (!Array.isArray(indexEntry.requiresEvidence)) errors.push(`${rel}: index missing requiresEvidence`);
   }
   const text = fs.readFileSync(file, "utf8");
-  const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  if (!frontmatter) {
+  const parsed = parseFrontmatter(text);
+  if (!parsed) {
     errors.push(`${rel}: missing frontmatter`);
     continue;
   }
-  const name = frontmatter[1].match(/^name:\s*(.+)$/m)?.[1]?.trim();
-  const description = frontmatter[1].match(/^description:\s*(.+)$/m)?.[1]?.trim();
-  const requiredPackages = frontmatter[1].match(/^requires\.packages:\s*(\[.*\])\s*$/m)?.[1];
+  const name = typeof parsed.data.name === "string" ? parsed.data.name.trim() : "";
+  const description = typeof parsed.data.description === "string" ? parsed.data.description.trim() : "";
+  const requiredPackages = parsed.data["requires.packages"];
   if (!name) errors.push(`${rel}: missing name`);
   if (!description || description.length < 40) errors.push(`${rel}: description too short`);
-  if (requiredPackages) {
-    try {
-      const packages = JSON.parse(requiredPackages);
-      if (!Array.isArray(packages) || packages.some((pkg) => typeof pkg !== "string")) {
-        errors.push(`${rel}: requires.packages must be a JSON string array`);
-      }
-      for (const pkg of packages) {
+  if (requiredPackages !== undefined) {
+    if (!Array.isArray(requiredPackages) || requiredPackages.some((pkg) => typeof pkg !== "string")) {
+      errors.push(`${rel}: requires.packages must be a JSON string array`);
+    } else {
+      for (const pkg of requiredPackages) {
         if (pkg.startsWith("com.dreamy.") && !knownDreamyPackages.has(pkg)) {
           errors.push(`${rel}: requires.packages references unknown Dreamy package ${pkg}`);
         }
       }
-    } catch {
-      errors.push(`${rel}: requires.packages must be valid JSON`);
     }
   }
   if (name && names.has(name)) errors.push(`${rel}: duplicate skill name ${name}`);

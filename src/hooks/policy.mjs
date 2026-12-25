@@ -8,6 +8,7 @@ export const profiles = JSON.parse(
 export const events = {
   SessionStart: ["session-context"],
   PostToolUse: ["tool-observation"],
+  PostToolUseFailure: ["tool-observation"],
   PreCompact: ["checkpoint"],
   Interrupt: ["checkpoint"],
   Stop: ["verify-stop"],
@@ -27,6 +28,7 @@ export function resolvePolicy(input = {}) {
     "profile",
     "disabled",
     "root",
+    "runtime",
     "recordReceipts",
     "toolStatusSource",
     ...Object.keys(limits),
@@ -43,6 +45,11 @@ export function resolvePolicy(input = {}) {
       throw Error(`Invalid ${key}: expected integer ${floor}..${ceiling}`);
   if (input.root !== undefined && typeof input.root !== "string")
     throw Error("Invalid hook root");
+  if (
+    input.runtime !== undefined &&
+    !["codex", "claude", "antigravity"].includes(input.runtime)
+  )
+    throw Error("Invalid hook runtime");
   if (
     input.recordReceipts !== undefined &&
     typeof input.recordReceipts !== "boolean"
@@ -66,6 +73,7 @@ export function resolvePolicy(input = {}) {
     profile,
     disabled: input.disabled || [],
     toolStatusSource,
+    ...(input.runtime ? { runtime: input.runtime } : {}),
     ...Object.fromEntries(
       Object.entries(limits).map(([key, [ceiling]]) => [
         key,

@@ -5,7 +5,7 @@ import { hash, inside } from "./local-data.mjs";
 const checkerFiles = [
   "harness/dreamy-harness", "src/project-profile.js", "src/verification-plan.mjs",
   "src/lib/local-data.mjs", "src/lib/verification-context.mjs", "src/schema-validation.js",
-  "src/lib/unity-test-results.mjs",
+  "src/lib/unity-test-results.mjs", "src/lib/unity-static-checks.mjs",
   "schemas/evidence.schema.json", "schemas/project-profile.schema.json",
   "schemas/verification-receipt.schema.json", "compatibility/dreamy-packages.json",
   "package.json",

@@ -4,9 +4,12 @@ import {
   fingerprint,
 } from "../../verification-plan.mjs";
 import { readJson, bounded } from "../../lib/local-data.mjs";
+import { actionBlockStop } from "../canonical.mjs";
+
 export function verifyStop({ root, event, state }) {
-  if (event.stop_hook_active) return null;
-  const cp = readJson(checkpointPath(root, event.session_id));
+  if (event.stop?.continuationActive) return null;
+  if (event.stop?.terminationReason === "USER_CANCELED") return null;
+  const cp = readJson(checkpointPath(root, event.sessionId));
   if (!cp || cp.status !== "active") return null;
   const current = fingerprint(root, cp.files),
     key = `stop:${cp.taskId}:${current}`;
@@ -16,13 +19,12 @@ export function verifyStop({ root, event, state }) {
       (id) => !receipts.some((r) => r.commandId === id),
     );
   if (!missing.length) return null;
-  // Missing infrastructure is an explicit degraded outcome, not an instruction to loop.
   const reason = bounded(
     `Task ${cp.taskId} lacks fresh verification: ${missing.join(", ")}. Run relevant checks once, or report the exact unavailable command and reason. Respect interruption and scope.`,
     480,
   );
   return {
-    output: { decision: "block", reason },
+    action: actionBlockStop(reason),
     contextBytes: Buffer.byteLength(reason),
     dedupe: key,
   };

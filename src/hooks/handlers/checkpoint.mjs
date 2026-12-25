@@ -1,13 +1,14 @@
 import { checkpointPath } from "../../verification-plan.mjs";
 import { readJson, atomicJson, sanitize } from "../../lib/local-data.mjs";
+
 export function checkpoint({ root, event }) {
-  const file = checkpointPath(root, event.session_id),
+  const file = checkpointPath(root, event.sessionId),
     cp = readJson(file);
   if (!cp) return null;
   atomicJson(file, {
     ...cp,
-    ...(event.hook_event_name === "Interrupt" ? { status: "cancelled" } : {}),
-    lastLifecycleEvent: event.hook_event_name,
+    ...(event.kind === "Interrupt" ? { status: "cancelled" } : {}),
+    lastLifecycleEvent: event.kind,
     updatedAt: new Date().toISOString(),
     nextAction: sanitize(cp.nextAction, 250),
   });

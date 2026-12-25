@@ -9,13 +9,16 @@ import {
   atomicJson,
   hash,
 } from "../lib/local-data.mjs";
+
 const args = process.argv.slice(2),
   get = (k) => {
     const i = args.indexOf(k);
     return i < 0 ? undefined : args[i + 1];
   };
+
 try {
   const policy = readJson(get("--policy"), { profile: "off" });
+  const runtime = get("--runtime") || policy.runtime || undefined;
   const resolved = resolvePolicy(policy);
   const chunks = [];
   let size = 0;
@@ -25,21 +28,28 @@ try {
     chunks.push(chunk);
   }
   const event = JSON.parse(Buffer.concat(chunks).toString("utf8")),
-    root = path.resolve(get("--root") || event.cwd);
+    root = path.resolve(
+      get("--root") ||
+        event.cwd ||
+        (Array.isArray(event.workspacePaths) ? event.workspacePaths[0] : "."),
+    );
   if (policy.root && fs.realpathSync(policy.root) !== fs.realpathSync(root))
     throw Error("Policy root mismatch");
-  const result = dispatch(event, { root, policy });
+  const result = dispatch(event, { root, policy, runtime });
   if (result.output) process.stdout.write(JSON.stringify(result.output) + "\n");
   if (policy.recordReceipts) {
+    const sessionId = event.session_id || event.conversationId || "unknown";
+    const eventName = event.hook_event_name || event.hookEventName || "unknown";
     atomicJson(
       inside(
         dataRoot(root),
-        `hook-receipts/${hash(event.session_id + ":" + event.hook_event_name)}.json`,
+        `hook-receipts/${hash(sessionId + ":" + eventName)}.json`,
       ),
       {
         schemaVersion: 1,
-        event: event.hook_event_name,
-        sessionId: event.session_id,
+        runtime: result.metrics.runtime,
+        event: eventName,
+        sessionId,
         observedAt: new Date().toISOString(),
         source: "native-or-explicit-invocation",
         metrics: result.metrics,

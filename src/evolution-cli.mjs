@@ -26,6 +26,7 @@ import {
 } from "./schema-validation.js";
 import { readJson } from "./lib/local-data.mjs";
 import { rolloutSnapshot } from "./rollout-snapshot.mjs";
+
 export async function evolutionCommand(toolkitRoot, argv) {
   const [group, action, ...rest] = argv,
     options = {},
@@ -34,6 +35,7 @@ export async function evolutionCommand(toolkitRoot, argv) {
     "target",
     "preset",
     "profile",
+    "runtime",
     "disabled",
     "input",
     "session",
@@ -72,6 +74,10 @@ export async function evolutionCommand(toolkitRoot, argv) {
     throw Error(
       "Evolution commands use a project --target; global configuration is not changed",
     );
+  const runtime = options.runtime || "codex";
+  if (!["codex", "claude", "antigravity"].includes(runtime)) {
+    throw Error(`Unsupported runtime: ${runtime}`);
+  }
   const input = () => {
     if (!options.input) throw Error("--input file required");
     const value = readJson(path.resolve(options.input));
@@ -99,14 +105,20 @@ export async function evolutionCommand(toolkitRoot, argv) {
     result = await rolloutSnapshot(root);
   } else if (group === "context" && action === "report") {
     const state = readJson(path.join(root, ".dreamy-codex/install-state.json"));
+    const installedSkillsRoot =
+      runtime === "claude"
+        ? path.join(root, ".claude/skills")
+        : path.join(root, ".agents/skills");
     result = contextInventory(toolkitRoot, {
       preset: options.preset || state?.preset || "dreamy-project",
-      installedRoot: state ? path.join(root, ".agents/skills") : null,
+      installedRoot:
+        state && fs.existsSync(installedSkillsRoot) ? installedSkillsRoot : null,
     });
   } else if (group === "hooks" && action === "configure") {
     const policy = options.input ? input() : {};
     result = configureHooks(toolkitRoot, root, {
       ...policy,
+      runtime: options.runtime || policy.runtime || "codex",
       profile: options.profile || policy.profile || "minimal",
       disabled: options.disabled?.split(",") || policy.disabled || [],
       dryRun: !!options["dry-run"],
@@ -114,17 +126,31 @@ export async function evolutionCommand(toolkitRoot, argv) {
         options["record-receipts"] || policy.recordReceipts || false,
     });
   } else if (group === "hooks" && action === "probe") {
-    const { probeNativeHooks } = await import("./hooks/native-probe.mjs");
-    result = await probeNativeHooks(root);
+    const { probeRuntimeHooks } = await import("./hooks/multi-probe.mjs");
+    result = await probeRuntimeHooks(root, { runtime });
     if (result.probeStatus !== "observed") process.exitCode = 2;
   } else if (group === "hooks" && action === "recover")
-    result = recoverHooks(root);
-  else if (group === "hooks" && action === "doctor") result = hooksDoctor(root);
+    result = recoverHooks(root, { runtime });
+  else if (group === "hooks" && action === "doctor")
+    result = hooksDoctor(root, { runtime });
   else if (group === "hooks" && action === "smoke") {
     if (options.native) {
-      const { smokeNativeHooks } = await import("./hooks/native-probe.mjs");
-      result = await smokeNativeHooks(root);
-      if (result.status !== "pass") process.exitCode = 2;
+      if (runtime !== "codex") {
+        result = {
+          schemaVersion: 1,
+          kind: "native-hook-smoke",
+          runtime,
+          status: "not-run",
+          modelCalls: 0,
+          operational: false,
+          reason: `Zero-model native session smoke is not available for ${runtime}; run hooks probe --runtime ${runtime} and verify inside a live ${runtime} session`,
+        };
+        process.exitCode = 2;
+      } else {
+        const { smokeNativeHooks } = await import("./hooks/native-probe.mjs");
+        result = await smokeNativeHooks(root);
+        if (result.status !== "pass") process.exitCode = 2;
+      }
     } else {
       const { fixtureSmoke } = await import("../scripts/hook-smoke.mjs");
       result = fixtureSmoke();

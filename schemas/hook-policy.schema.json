@@ -9,6 +9,9 @@
     "schemaVersion": {
       "const": 1
     },
+    "runtime": {
+      "enum": ["codex", "claude", "antigravity"]
+    },
     "profile": {
       "enum": ["off", "minimal", "standard", "strict"]
     },

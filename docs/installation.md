@@ -152,3 +152,32 @@ is rejected with the project configuration command; no global hooks are installe
 ```bash
 node src/cli.js uninstall --target global
 ```
+
+## Multi-runtime support (Codex, Claude Code, Antigravity)
+
+`--runtime` defaults to `codex` for full backward compatibility. Pass `--runtime claude`, `--runtime antigravity`, `--runtime claude,antigravity`, or `--runtime all` to install one or multiple runtimes side by side:
+
+```bash
+# Install for Claude Code, Antigravity, or all three runtimes in one project
+dreamy-kit install --target "/path/to/project" --preset dreamy-project --runtime claude
+dreamy-kit install --target "/path/to/project" --preset dreamy-project --runtime antigravity
+dreamy-kit install --target "/path/to/project" --preset dreamy-project --runtime all
+
+# Runtime-specific hooks (opt-in; native delivery still requires live session verification)
+dreamy-kit hooks configure --target "/path/to/project" --runtime claude --profile strict
+dreamy-kit hooks configure --target "/path/to/project" --runtime antigravity --profile strict
+dreamy-kit hooks probe --target "/path/to/project" --runtime claude --json
+dreamy-kit hooks probe --target "/path/to/project" --runtime antigravity --json
+
+# Export native plugin bundles for Claude Code or Antigravity
+dreamy-kit export-plugin --runtime claude --preset dreamy-project --out ./dist/claude-plugin --with-unity-mcp
+dreamy-kit export-plugin --runtime antigravity --preset dreamy-project --out ./dist/antigravity-plugin --with-unity-mcp
+
+# Opt-in MCP server config (non-destructive, preserves foreign servers)
+dreamy-kit mcp configure --target "/path/to/project" --runtime claude --server-name unity-mcp --url http://127.0.0.1:8080/mcp
+
+# Non-destructive brand marker migration (DREAMY-CODEX -> DREAMY-TOOLKIT)
+dreamy-kit migrate --target "/path/to/project" --dry-run --json
+```
+
+When multiple runtimes coexist in the same project, shared paths (`AGENTS.md` and `.agents/skills/` shared by Codex and Antigravity) are reference-counted in `install-state.json`: uninstalling `--runtime codex` keeps shared files intact while `antigravity` remains installed, and uninstalling the last runtime cleans managed artifacts while preserving `.dreamy/` user data. Global home overrides are supported via `DREAMY_CODEX_HOME`, `DREAMY_AGENTS_HOME`, `DREAMY_CLAUDE_HOME`, and `DREAMY_ANTIGRAVITY_HOME`.

@@ -64,7 +64,9 @@
       }
     },
     "profileHash": { "type": ["string", "null"] },
-    "degradedReason": { "type": ["string", "null"] }
+    "degradedReason": { "type": ["string", "null"] },
+    "recommendedBridge": { "type": ["string", "null"] },
+    "staticCheck": { "type": "object" }
   },
   "allOf": [
     {

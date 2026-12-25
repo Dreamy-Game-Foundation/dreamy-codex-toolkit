@@ -4,7 +4,11 @@
 
 - `git-status`: emit status diagnostics as JSON.
 - `git-diff`: emit diff diagnostics as JSON.
-- `compile`, `console`, `test-editmode`, `test-playmode`: run Unity batchmode when `DREAMY_UNITY_PATH` is configured; otherwise emit degraded JSON.
+- `meta-integrity`: statically scan `Assets/` for missing `.meta` files, orphan `.meta` files, invalid GUIDs, and duplicate GUIDs without requiring Unity.
+- `serialized-diff`: inspect git status/diff for `.meta` deletions, mutated GUIDs, new assets without `.meta`, and `m_Script` GUID changes.
+- `csharp-editor-leak`: statically scan runtime `.cs` files (resolved against `.asmdef` boundaries) for unguarded `using UnityEditor;` or `UnityEditor.` usage outside `#if UNITY_EDITOR`.
+- `console-tail`: read-only inspection of the live Unity `Editor.log` (`DREAMY_UNITY_EDITOR_LOG` or platform default) with freshness and project-path binding; returns `degraded` if missing, stale, or mismatched.
+- `compile`, `console`, `test-editmode`, `test-playmode`: run Unity batchmode when `DREAMY_UNITY_PATH` is configured; automatically detect `Temp/UnityLockfile` and return `degraded` (`recommendedBridge: "unity-mcp"`) rather than starting batchmode against an open Editor (override only in tests via `--allow-locked`). Use `--out-dir PATH` to control log/XML output location.
 - `project-inspect` / `validate-project`: emit a schema-valid capability profile with exact Unity revision, declared/resolved packages, render-pipeline evidence, asmdef graph, build scenes, capability evidence and source hashes. Missing manifest/version fails; missing lock degrades.
 - `asmdef`: parse asmdef JSON/graph and reject direct Runtime-to-Editor assembly references.
 - `package-check` / `validate-package`: validate project/package source completeness statically.

@@ -5,20 +5,41 @@
   "type": "object",
   "required": ["schemaVersion", "toolkitVersion", "target", "preset", "resolvedModules", "skills", "agents", "managedFiles", "managedBlockHash", "managedTemplateVersion", "lineEnding", "checksums"],
   "properties": {
-    "schemaVersion": { "const": 2 },
+    "schemaVersion": { "enum": [2, 3] },
     "toolkitVersion": { "type": "string" },
     "target": { "type": "string" },
     "targetKind": { "enum": ["project", "global"] },
     "preset": { "type": "string" },
+    "installedRuntimes": {
+      "type": "array",
+      "items": { "enum": ["codex", "claude", "antigravity"] }
+    },
     "resolvedModules": { "type": "array", "items": { "type": "string" } },
     "skills": { "type": "array", "items": { "type": "string" } },
     "agents": { "type": "array", "items": { "type": "string" } },
+    "rules": { "type": "array", "items": { "type": "string" } },
     "managedFiles": { "type": "array", "items": { "type": "string" } },
     "managedBlockHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "managedTemplateVersion": { "type": "string" },
     "lineEnding": { "enum": ["lf", "crlf"] },
     "checksums": { "type": "object" },
     "artifactHashes": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+    "runtimeStates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "preset": { "type": "string" },
+          "resolvedModules": { "type": "array", "items": { "type": "string" } },
+          "instructionFile": { "type": "string" },
+          "managedBlockHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "lineEnding": { "enum": ["lf", "crlf"] },
+          "agents": { "type": "array", "items": { "type": "string" } },
+          "skills": { "type": "array", "items": { "type": "string" } },
+          "rules": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
     "detectedPackages": { "type": "array" },
     "compatibilitySnapshot": { "type": "object" }
   }

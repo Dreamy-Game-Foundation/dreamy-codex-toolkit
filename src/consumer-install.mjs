@@ -26,12 +26,45 @@ export function checkWorkflowOwnership(target) {
     if (contentHash(file) !== state.hashes[name]) throw Error(`Workflow checksum drift: ${name}; preserve edits before update/uninstall`);
   }
 }
+// Author-only directories not needed by the bundled consumer CLI/harness runtime.
+const EXCLUDED_RUNTIME_ENTRIES = new Set([
+  "benchmarks",
+  "benchmarks/adapters",
+  "benchmarks/cases",
+  "benchmarks/manifests",
+  "benchmarks/fixtures",
+  "benchmarks/graders",
+  "benchmarks/candidates",
+]);
+
+function copyDocsSlim(sourceDocs, destDocs) {
+  fs.mkdirSync(destDocs, { recursive: true });
+  const keepFiles = [
+    "agent-kernel.md",
+    "toolkit-evolution.md",
+    "research/source-ledger.json",
+  ];
+  for (const rel of keepFiles) {
+    const from = path.join(sourceDocs, rel);
+    if (!fs.existsSync(from)) continue;
+    const to = path.join(destDocs, rel);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+  }
+}
+
 function copyRuntime(toolkitRoot, dest) {
   const pkg = JSON.parse(fs.readFileSync(path.join(toolkitRoot, "package.json")));
   fs.mkdirSync(dest, { recursive: true });
   for (const name of [...pkg.files, "package.json"]) {
+    const normalized = name.replace(/\/+$/, "");
+    if (EXCLUDED_RUNTIME_ENTRIES.has(normalized)) continue;
     const source = path.join(toolkitRoot, name);
     if (!fs.existsSync(source)) throw Error(`Missing distributable runtime source: ${name}`);
+    if (normalized === "docs" && fs.statSync(source).isDirectory()) {
+      copyDocsSlim(source, path.join(dest, name));
+      continue;
+    }
     fs.cpSync(source, path.join(dest, name), { recursive: true });
   }
   // Bundle only declared production dependencies and their dependency closure.

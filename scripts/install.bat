@@ -1,7 +1,7 @@
 @echo off
-title Dreamy Codex Toolkit Easy Installer
+title Dreamy Toolkit Easy Installer
 echo ==================================================
-echo ✨ Dreamy Codex Toolkit - Easy 1-Click Installer
+echo ✨ Dreamy Toolkit - Easy 1-Click Installer
 echo ==================================================
 echo.
 
@@ -25,14 +25,17 @@ set "DREAMY_INSTALL_PRESET=%~2"
 if not defined DREAMY_INSTALL_PRESET set "DREAMY_INSTALL_PRESET=dreamy-project"
 set "DREAMY_INSTALL_HOOKS=%~3"
 if not defined DREAMY_INSTALL_HOOKS set "DREAMY_INSTALL_HOOKS=off"
+set "DREAMY_INSTALL_RUNTIME=%~4"
+set "DREAMY_RUNTIME_FLAG="
+if defined DREAMY_INSTALL_RUNTIME set "DREAMY_RUNTIME_FLAG=--runtime %DREAMY_INSTALL_RUNTIME%"
 echo Running installation...
-npx --yes github:Dreamy-Game-Foundation/dreamy-codex-toolkit#main install --target "%DREAMY_INSTALL_TARGET%" --preset "%DREAMY_INSTALL_PRESET%" --hooks "%DREAMY_INSTALL_HOOKS%"
+npx --yes github:Dreamy-Game-Foundation/dreamy-codex-toolkit#main install --target "%DREAMY_INSTALL_TARGET%" --preset "%DREAMY_INSTALL_PRESET%" --hooks "%DREAMY_INSTALL_HOOKS%" %DREAMY_RUNTIME_FLAG%
 if errorlevel 1 exit /b %errorlevel%
 
 echo.
 echo ✅ Installation finished! Running diagnostic check...
 echo.
-npx --yes github:Dreamy-Game-Foundation/dreamy-codex-toolkit#main doctor --target "%DREAMY_INSTALL_TARGET%"
+npx --yes github:Dreamy-Game-Foundation/dreamy-codex-toolkit#main doctor --target "%DREAMY_INSTALL_TARGET%" %DREAMY_RUNTIME_FLAG%
 if errorlevel 1 exit /b %errorlevel%
 echo.
 echo ==================================================
