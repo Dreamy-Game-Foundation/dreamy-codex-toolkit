@@ -24,6 +24,10 @@
     "skills/unity-addressables",
     "skills/unity-profiling",
     "skills/unity-memory",
+    "skills/third-party/thirdparty-addressables",
+    "skills/third-party/thirdparty-dotween",
+    "skills/third-party/thirdparty-newtonsoft",
+    "skills/third-party/thirdparty-unitask",
     "skills/gameplay/game-clone",
     "skills/gameplay/game-vibe-workflow",
     "skills/gameplay/game-asset-extraction"

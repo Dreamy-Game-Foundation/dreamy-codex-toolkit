@@ -48,6 +48,7 @@
     "presets/dreamy-package.json",
     "presets/dreamy-template.json",
     "presets/dreamy-full.json",
+    "presets/dreamy-all.json",
     "presets/interface-design.json"
   ],
   "modules": [

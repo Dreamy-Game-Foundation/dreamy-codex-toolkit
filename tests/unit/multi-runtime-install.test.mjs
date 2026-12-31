@@ -278,3 +278,13 @@ test("E2E acceptance: Claude-only doctor resolution + all-runtime hooks + portab
   assert.ok(fs.existsSync(path.join(proj, ".dreamy", "dreamy-api-surface.md")));
   assert.ok(fs.existsSync(path.join(proj, ".dreamy", "decisions.jsonl")));
 });
+
+test("dreamy-all preset resolves 100% of catalog skills with zero orphaned skills", () => {
+  const index = JSON.parse(fs.readFileSync(path.join(root, "skills", "index.json"), "utf8"));
+  const catalogNames = index.skills.map((s) => s.name).sort();
+  const resolved = run(["list", "--resolved", "--target", "global", "--preset", "dreamy-all", "--runtime", "claude"]);
+  const resolvedNames = [...resolved.skills].sort();
+  assert.deepEqual(resolvedNames, catalogNames);
+  assert.equal(resolved.agents.length, 15);
+  assert.equal(resolved.rules.length, 5);
+});

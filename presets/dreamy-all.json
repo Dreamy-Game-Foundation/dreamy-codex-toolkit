@@ -1,0 +1,14 @@
+{
+  "$schema": "../schemas/preset.schema.json",
+  "id": "dreamy-all",
+  "description": "Install every skill, specialist agent, and rule module in the toolkit, including interface-design (transitively resolves foundation, unity-core, and dreamy-foundation).",
+  "modules": [
+    "unity-gameplay",
+    "unity-rendering",
+    "game-systems",
+    "mobile",
+    "dreamy-packages",
+    "production",
+    "interface-design"
+  ]
+}

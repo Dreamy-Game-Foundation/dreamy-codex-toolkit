@@ -16,6 +16,7 @@
     "rules/core",
     "rules/csharp",
     "rules/unity",
+    "skills/architecture/architecture-patterns",
     "skills/unity-foundations",
     "skills/unity-project-analysis",
     "skills/unity-serialization",

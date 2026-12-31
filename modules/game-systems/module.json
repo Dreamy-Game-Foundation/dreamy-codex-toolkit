@@ -14,6 +14,8 @@
     "skills/systems/system-analytics",
     "skills/systems/system-ads",
     "skills/systems/system-iap",
-    "skills/systems/system-remote-config"
+    "skills/systems/system-remote-config",
+    "skills/systems/system-scene-loading",
+    "skills/systems/system-services-events"
   ]
 }
