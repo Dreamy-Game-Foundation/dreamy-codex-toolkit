@@ -6,10 +6,12 @@
     "foundation"
   ],
   "agents": [
+    "dreamy-unity-developer",
     "dreamy-package-maintainer",
     "dreamy-skill-author"
   ],
   "content": [
+    "rules/dreamy",
     "skills/dreamy/dreamy-feature",
     "skills/dreamy/dreamy-core",
     "skills/dreamy/dreamy-dataconfig",

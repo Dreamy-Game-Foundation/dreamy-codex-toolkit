@@ -222,6 +222,10 @@ test("E2E acceptance: Claude-only doctor resolution + all-runtime hooks + portab
   assert.equal(cDoc.checks.find((c) => c.id === "project-agents").severity, "INFO");
   assert.equal(cDoc.checks.find((c) => c.id === "project-skills").severity, "INFO");
   assert.equal(cDoc.checks.find((c) => c.id === "managed-block").severity, "INFO");
+  // dreamy-lean includes path-scoped dreamy-packages.md rule and dreamy-unity-developer specialist
+  const pkgRules = fs.readFileSync(path.join(claudeOnly, ".claude", "rules", "dreamy-packages.md"), "utf8");
+  assert.ok(parseFrontmatter(pkgRules).data.paths.includes("Packages/com.dreamy.*/**"));
+  assert.ok(fs.existsSync(path.join(claudeOnly, ".claude", "agents", "dreamy-unity-developer.md")));
 
   // 2. All-runtime install with hooks + Unity project + bundled portable CLI execution
   const proj = makeTempDir(t, "dreamy-e2e-all-");

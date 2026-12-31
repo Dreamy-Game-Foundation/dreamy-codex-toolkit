@@ -35,9 +35,40 @@ function copyDir(source, dest) {
   }
 }
 
+function normalizeHttpsUrl(raw, fallback) {
+  const candidate = typeof raw === "string" ? raw : raw?.url;
+  if (!candidate || typeof candidate !== "string") return fallback;
+  const cleaned = candidate.trim().replace(/^git\+/, "").replace(/\.git$/, "");
+  return cleaned.startsWith("https://") ? cleaned : fallback;
+}
+
+function buildClaudePluginReadme({ version, preset, skillCount, agentCount, ruleFiles }) {
+  const ruleList = ruleFiles.map((r) => `- \`rules/${r.filename}\``).join("\n");
+  return [
+    `# Dreamy Unity Toolkit (Claude Code Plugin)`,
+    "",
+    `Dreamy Unity Toolkit v${version} (\`${preset}\` preset) equips Claude Code with Senior Unity 6 architecture guidance, verified \`com.dreamy.*\` package contracts, path-scoped rules, and specialized read/write subagents without background LLM calls.`,
+    "",
+    "## Included Components",
+    "",
+    `- **Skills (${skillCount})**: Invocable automatically or via \`/dreamy-toolkit:<skill-name>\` (for example \`/dreamy-toolkit:dreamy-core\` or \`/dreamy-toolkit:unity-foundations\`).`,
+    `- **Specialist Agents (${agentCount})**: Isolated subagents in \`agents/\` with write-policy-scoped tool lists.`,
+    `- **Path-Scoped Rules (${ruleFiles.length})**:`,
+    ruleList,
+    "- **Hooks Scaffold**: Disabled by default in `hooks/hooks.json` so no scripts run without explicit opt-in.",
+    "",
+    "## Setup & Usage",
+    "",
+    "1. Load locally with `claude --plugin-dir <this-folder>` or install via your marketplace.",
+    "2. Validate the plugin bundle at any time with `claude plugin validate <this-folder>`.",
+    "3. For project-scoped zero-LLM indexing, architecture lint, and opt-in safety hooks, install the CLI into your Unity project and run `dreamy-kit index` and `dreamy-kit hooks configure --runtime claude --profile minimal`.",
+    "",
+  ].join("\n");
+}
+
 /**
  * Export a self-contained native plugin bundle for Claude Code or Antigravity.
- * - Claude Code: .claude-plugin/plugin.json + skills/ + agents/ + rules/ + hooks/hooks.json (+ optional .mcp.json)
+ * - Claude Code: .claude-plugin/plugin.json + README.md + skills/ + agents/ + rules/ + hooks/hooks.json (+ optional .mcp.json)
  * - Antigravity: plugin.json + rules/AGENTS.md (<24KB) + skills/ + hooks.json at plugin root (+ optional mcp_config.json)
  */
 export function exportPlugin(
@@ -80,15 +111,35 @@ export function exportPlugin(
   fs.mkdirSync(outDir, { recursive: true });
 
   if (runtime === "claude") {
+    const repoUrl = normalizeHttpsUrl(
+      pkg.repository,
+      "https://github.com/Dreamy-Game-Foundation/dreamy-codex-toolkit",
+    );
+    const homepageUrl = normalizeHttpsUrl(pkg.homepage, `${repoUrl}#readme`);
+    const ruleFiles = compileClaudeRules(toolkitRoot, preset);
+
     writeJson(path.join(outDir, ".claude-plugin", "plugin.json"), {
       name: "dreamy-toolkit",
       version: toolkit.version,
       description: "Dreamy Unity multi-runtime skills, path-scoped rules, specialist agents, and opt-in safety hooks.",
       author: { name: "Dreamy Game Foundation" },
-      repository: pkg.repository?.url || "https://github.com/Dreamy-Game-Foundation/dreamy-codex-toolkit",
+      homepage: homepageUrl,
+      repository: repoUrl,
       license: pkg.license || "MIT",
       keywords: ["unity", "dreamy", "game-development", "claude-code"],
     });
+
+    fs.writeFileSync(
+      path.join(outDir, "README.md"),
+      buildClaudePluginReadme({
+        version: toolkit.version,
+        preset,
+        skillCount: skillDirs.length,
+        agentCount: specs.length,
+        ruleFiles,
+      }),
+      "utf8",
+    );
 
     for (const dir of skillDirs) {
       copyDir(dir, path.join(outDir, "skills", path.basename(dir)));
@@ -98,7 +149,7 @@ export function exportPlugin(
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.writeFileSync(dest, compileClaudeAgent(spec, { rulesPath: "rules/dreamy-core.md" }), "utf8");
     }
-    for (const rule of compileClaudeRules(toolkitRoot, preset)) {
+    for (const rule of ruleFiles) {
       const dest = path.join(outDir, "rules", rule.filename);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.writeFileSync(dest, rule.content, "utf8");

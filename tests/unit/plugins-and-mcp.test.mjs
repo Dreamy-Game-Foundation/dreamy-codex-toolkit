@@ -30,6 +30,11 @@ test("export-plugin builds valid Claude Code and Antigravity plugin bundles", (t
   const cRes = run(["export-plugin", "--runtime", "claude", "--preset", "core", "--out", claudeOut, "--with-unity-mcp"]);
   assert.equal(cRes.status, "ok");
   assert.ok(fs.existsSync(path.join(claudeOut, ".claude-plugin", "plugin.json")));
+  const cManifest = JSON.parse(fs.readFileSync(path.join(claudeOut, ".claude-plugin", "plugin.json"), "utf8"));
+  assert.match(cManifest.repository, /^https:\/\//);
+  assert.doesNotMatch(cManifest.repository, /\.git$/);
+  assert.ok(fs.existsSync(path.join(claudeOut, "README.md")));
+  assert.ok(fs.readFileSync(path.join(claudeOut, "README.md"), "utf8").split(/\s+/).length >= 40);
   assert.ok(fs.existsSync(path.join(claudeOut, "agents", "dreamy-project-analyst.md")));
   assert.ok(fs.existsSync(path.join(claudeOut, "rules", "dreamy-core.md")));
   assert.ok(fs.existsSync(path.join(claudeOut, "hooks", "hooks.json")));
@@ -70,6 +75,13 @@ test("mcp configure preserves foreign servers and supports remove cleanly", (t) 
   const cleaned = JSON.parse(fs.readFileSync(path.join(project, ".mcp.json"), "utf8"));
   assert.ok(cleaned.mcpServers["existing-server"]);
   assert.equal(cleaned.mcpServers["unity-mcp"], undefined);
+
+  const globalClaude = run(
+    ["mcp", "configure", "--target", "global", "--runtime", "claude", "--server-name", "unity-mcp", "--url", "http://127.0.0.1:8080/mcp"],
+    { DREAMY_CLAUDE_HOME: path.join(project, ".fake-claude") },
+  );
+  assert.equal(globalClaude.results.claude.status, "manual-required");
+  assert.match(globalClaude.results.claude.recommendedCommand, /claude mcp add --scope user --transport http unity-mcp/);
 });
 
 test("Claude and Antigravity benchmark adapters report honest not-run when executable is absent", (t) => {

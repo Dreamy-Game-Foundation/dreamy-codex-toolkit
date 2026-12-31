@@ -7,6 +7,7 @@
     "unity-core"
   ],
   "content": [
+    "rules/gameplay",
     "skills/gameplay/gameplay-loop",
     "skills/gameplay/game-state",
     "skills/gameplay/player-controller",

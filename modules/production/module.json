@@ -10,6 +10,7 @@
     "dreamy-release-validator"
   ],
   "content": [
+    "rules/production",
     "skills/production/production-code-review",
     "skills/production/production-release",
     "skills/production/visual-review",

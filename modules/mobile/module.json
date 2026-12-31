@@ -10,6 +10,7 @@
     "dreamy-build-engineer"
   ],
   "content": [
+    "rules/mobile",
     "skills/platform/mobile-production",
     "skills/platform/android-build-release",
     "skills/platform/ios-build-release",

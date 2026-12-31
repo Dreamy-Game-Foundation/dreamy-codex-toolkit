@@ -7,7 +7,7 @@ function mcpConfigPath(runtime, target) {
   const homes = runtimeHomes();
   if (runtime === "claude") {
     return target === "global"
-      ? path.join(homes.claude, "mcp.json")
+      ? path.join(path.dirname(homes.claude), ".claude.json")
       : path.join(path.resolve(target), ".mcp.json");
   }
   if (runtime === "antigravity") {
@@ -63,6 +63,23 @@ export function configureMcp({
         status: action === "status" ? (fs.existsSync(configFile) ? "detected" : "not-configured") : "manual-required",
         reason:
           "Codex uses TOML config.toml; inspect and configure MCP servers explicitly via `codex mcp add` to avoid corrupting user TOML formatting.",
+      };
+      continue;
+    }
+
+    if (rt === "claude" && target === "global" && action !== "status") {
+      results[rt] = {
+        runtime: rt,
+        configFile,
+        status: "manual-required",
+        reason:
+          "Claude Code user-scope MCP servers live in ~/.claude.json alongside live session state; use `claude mcp add --scope user` or `claude mcp remove --scope user` instead of editing ~/.claude.json directly.",
+        recommendedCommand:
+          action === "remove"
+            ? `claude mcp remove --scope user ${serverName}`
+            : url
+              ? `claude mcp add --scope user --transport http ${serverName} ${url}`
+              : `claude mcp add --scope user ${serverName} -- ${command ?? "<cmd>"}${Array.isArray(args) && args.length ? ` ${args.join(" ")}` : ""}`,
       };
       continue;
     }
